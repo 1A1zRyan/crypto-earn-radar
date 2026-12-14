@@ -23,8 +23,10 @@ import {
   ProductType,
   STABLECOINS,
 } from "@/lib/types";
+import { TradFiApiResponse } from "@/lib/tradfi";
 import { ExchangeBadge } from "@/components/ExchangeBadge";
 import { ComparisonMatrix } from "@/components/ComparisonMatrix";
+import { TradFiCashSection } from "@/components/TradFiCashSection";
 import { YieldCalculator } from "@/components/YieldCalculator";
 import { AssetDetailDrawer } from "@/components/AssetDetailDrawer";
 
@@ -35,10 +37,15 @@ const ALL_EXCHANGES: ExchangeId[] = ["binance", "okx", "bybit", "gate"];
 
 interface EarnDashboardProps {
   initialData: EarnApiResponse | null;
+  initialTradFi: TradFiApiResponse | null;
 }
 
-export function EarnDashboard({ initialData }: EarnDashboardProps) {
+export function EarnDashboard({
+  initialData,
+  initialTradFi,
+}: EarnDashboardProps) {
   const [data, setData] = useState<EarnApiResponse | null>(initialData);
+  const [tradfi, setTradfi] = useState<TradFiApiResponse | null>(initialTradFi);
   const [loading, setLoading] = useState(!initialData);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -67,14 +74,21 @@ export function EarnDashboard({ initialData }: EarnDashboardProps) {
     setRefreshing(true);
     setError(null);
     try {
-      const res = await fetch(`/api/earn${force ? "?refresh=1" : ""}`, {
-        cache: "no-store",
-      });
+      const [res, tradfiRes] = await Promise.all([
+        fetch(`/api/earn${force ? "?refresh=1" : ""}`, { cache: "no-store" }),
+        fetch(`/api/tradfi${force ? "?refresh=1" : ""}`, { cache: "no-store" }).catch(
+          () => null
+        ),
+      ]);
       if (!res.ok) {
         throw new Error(`API HTTP ${res.status}`);
       }
       const json = (await res.json()) as EarnApiResponse;
       setData(json);
+      if (tradfiRes && tradfiRes.ok) {
+        const tradfiJson = (await tradfiRes.json()) as TradFiApiResponse;
+        setTradfi(tradfiJson);
+      }
       setCountdown(60);
     } catch (err) {
       setError(err instanceof Error ? err.message : "加载实时数据失败");
@@ -105,6 +119,20 @@ export function EarnDashboard({ initialData }: EarnDashboardProps) {
   }, [autoRefresh, fetchData]);
 
   const products = useMemo(() => data?.products ?? [], [data]);
+
+  const bestCryptoUsdtFlex = useMemo(() => {
+    let best: EarnProduct | null = null;
+    for (const p of products) {
+      if (
+        p.asset === "USDT" &&
+        p.productType === "flexible" &&
+        p.status === "available"
+      ) {
+        if (!best || p.baseApr > best.baseApr) best = p;
+      }
+    }
+    return best;
+  }, [products]);
 
   // Top KPI highlights
   const highlights = useMemo(() => {
@@ -422,9 +450,21 @@ export function EarnDashboard({ initialData }: EarnDashboardProps) {
           />
         </div>
 
+        {/* TradFi Short-Term US Treasury & Cash Management ETFs */}
+        <TradFiCashSection
+          tradfi={tradfi}
+          bestCryptoUsdtApr={bestCryptoUsdtFlex?.baseApr ?? null}
+          bestCryptoUsdtExchange={
+            bestCryptoUsdtFlex
+              ? `${EXCHANGE_META[bestCryptoUsdtFlex.exchange].name} ${bestCryptoUsdtFlex.categoryLabel}`
+              : undefined
+          }
+        />
+
         {/* Smart Tiered Yield Calculator */}
         <YieldCalculator
           products={products}
+          tradfiEtfs={tradfi?.etfs}
           onSelectAsset={setSelectedAsset}
         />
 
