@@ -304,7 +304,7 @@ export function EarnDashboard({ initialData }: EarnDashboardProps) {
         </div>
       </header>
 
-      <main className="mx-auto w-full max-w-7xl flex-1 px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+      <main className="mx-auto w-full max-w-7xl flex-1 px-4 sm:px-6 lg:px-8 py-6 flex flex-col gap-6">
         {/* Live Exchange Telemetry Bar */}
         <section className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-800/80 bg-slate-900/45 px-4 py-3 text-xs">
           <div className="flex flex-wrap items-center gap-2.5">
@@ -396,30 +396,31 @@ export function EarnDashboard({ initialData }: EarnDashboardProps) {
           })}
         </section>
 
-        {/* Scope toggle for Matrix */}
-        <div className="flex flex-wrap items-center justify-between gap-2 -mb-3">
-          <div className="text-xs text-slate-400">
-            提示：<strong className="text-slate-200">基础年化</strong> 过滤小额加息噱头，适合真实资金对比；
-            <strong className="text-slate-200"> 最高阶梯</strong> 展示含小额加息的最高标称年化。
+        {/* Scope toggle + Cross-Exchange Comparison Matrix */}
+        <div className="flex flex-col gap-3">
+          <div className="flex flex-wrap items-center justify-between gap-2 px-1">
+            <div className="text-xs text-slate-400">
+              提示：<strong className="text-slate-200">基础年化</strong> 过滤小额加息噱头，适合真实资金对比；
+              <strong className="text-slate-200"> 最高阶梯</strong> 展示含小额加息的最高标称年化。
+            </div>
+            <label className="inline-flex items-center gap-2 text-xs text-slate-300 cursor-pointer select-none">
+              <input
+                type="checkbox"
+                checked={matrixFlexibleOnly}
+                onChange={(e) => setMatrixFlexibleOnly(e.target.checked)}
+                className="rounded border-slate-700 bg-slate-950 text-emerald-500 focus:ring-emerald-500/40"
+              />
+              KPI 与矩阵仅对比活期产品
+            </label>
           </div>
-          <label className="inline-flex items-center gap-2 text-xs text-slate-300 cursor-pointer select-none">
-            <input
-              type="checkbox"
-              checked={matrixFlexibleOnly}
-              onChange={(e) => setMatrixFlexibleOnly(e.target.checked)}
-              className="rounded border-slate-700 bg-slate-950 text-emerald-500 focus:ring-emerald-500/40"
-            />
-            KPI 与矩阵仅对比活期产品
-          </label>
-        </div>
 
-        {/* Cross-Exchange Comparison Matrix */}
-        <ComparisonMatrix
-          products={products}
-          rateMode={rateMode}
-          flexibleOnly={matrixFlexibleOnly}
-          onSelectAsset={setSelectedAsset}
-        />
+          <ComparisonMatrix
+            products={products}
+            rateMode={rateMode}
+            flexibleOnly={matrixFlexibleOnly}
+            onSelectAsset={setSelectedAsset}
+          />
+        </div>
 
         {/* Smart Tiered Yield Calculator */}
         <YieldCalculator

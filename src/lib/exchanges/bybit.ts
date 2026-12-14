@@ -118,9 +118,14 @@ export async function fetchBybitEarn(): Promise<EarnProduct[]> {
 
     const unlimitedTier = tiers.find((t) => t.maxAmount === null);
     const baseApr = unlimitedTier ? unlimitedTier.apr : topApr;
-    const maxApr = tiers.length
+    const bonusEventApr = (item.bonusEvents ?? []).reduce(
+      (sum, b) => sum + parsePercentString(b.apr),
+      0
+    );
+    const tierMaxApr = tiers.length
       ? Math.max(topApr, ...tiers.map((t) => t.apr))
       : topApr;
+    const maxApr = Number((tierMaxApr + bonusEventApr).toFixed(2));
 
     if (maxApr <= 0 && baseApr <= 0) continue;
 

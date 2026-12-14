@@ -71,7 +71,9 @@ export async function fetchGateEarn(): Promise<EarnProduct[]> {
       categoryLabel: "余币宝 活期",
       sourceUrl: EXCHANGE_META.gate.earnUrl,
       extraNote:
-        apr >= 100 ? "借贷市场瞬时高利率，存在较大波动风险" : undefined,
+        apr >= 100
+          ? "借贷市场瞬时高利率，存在较大波动风险"
+          : "余币宝市场参考年化（不含限时活动加息）",
     });
   }
 

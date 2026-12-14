@@ -150,8 +150,18 @@ export function ComparisonMatrix({
                   const altRate =
                     rateMode === "base" ? prod.apr : prod.baseApr;
 
+                  const tierTooltip = prod.tiers?.length
+                    ? prod.tiers
+                        .map((t) => `${t.label}: ${t.apr.toFixed(2)}%`)
+                        .join(" | ")
+                    : prod.extraNote;
+
                   return (
-                    <td key={ex} className="py-3.5 px-3 text-right tabular-nums">
+                    <td
+                      key={ex}
+                      className="py-3.5 px-3 text-right tabular-nums"
+                      title={tierTooltip}
+                    >
                       <div
                         className={`inline-flex flex-col items-end rounded-lg px-2.5 py-1 ${
                           isBest
