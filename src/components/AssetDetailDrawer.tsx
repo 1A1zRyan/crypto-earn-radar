@@ -76,20 +76,23 @@ export function AssetDetailDrawer({
 
   const chartStats = (() => {
     if (history.length < 2) return null;
-    const values = history.map((p) => p.rate);
+    const getVal = (p: HistoryPoint) =>
+      p.lendingRate > 0 ? p.lendingRate : p.rate;
+    const values = history.map(getVal);
     const minVal = Math.min(...values);
     const maxVal = Math.max(...values);
-    const pad = Math.max(0.2, (maxVal - minVal) * 0.15);
+    const pad = Math.max(0.1, (maxVal - minVal) * 0.18);
     const yMin = Math.max(0, minVal - pad);
     const yMax = maxVal + pad;
     const width = 520;
     const height = 150;
 
     const coords = history.map((pt, i) => {
+      const val = getVal(pt);
       const x = (i / (history.length - 1)) * width;
       const y =
-        height - ((pt.rate - yMin) / Math.max(0.0001, yMax - yMin)) * height;
-      return { x, y, pt };
+        height - ((val - yMin) / Math.max(0.0001, yMax - yMin)) * height;
+      return { x, y, pt, val };
     });
 
     const linePath = coords
@@ -147,7 +150,7 @@ export function AssetDetailDrawer({
               </div>
               {activePoint ? (
                 <div className="text-xs tabular-nums text-cyan-300 font-semibold">
-                  {activePoint.pt.rate.toFixed(2)}%{" "}
+                  {activePoint.val.toFixed(2)}%{" "}
                   <span className="text-slate-400 font-normal">
                     ({new Date(activePoint.pt.ts).toLocaleString("zh-CN", {
                       month: "2-digit",
