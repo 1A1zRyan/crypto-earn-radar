@@ -1,0 +1,328 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import { Calculator, ChevronDown, ChevronUp, Sparkles } from "lucide-react";
+import { EarnProduct, ExchangeId } from "@/lib/types";
+import { simulateProductYield } from "@/lib/calculator";
+import { ExchangeBadge } from "@/components/ExchangeBadge";
+
+const QUICK_ASSETS = ["USDT", "USDC", "BTC", "ETH", "SOL", "BNB"];
+const QUICK_DAYS = [7, 30, 90, 365];
+
+interface YieldCalculatorProps {
+  products: EarnProduct[];
+  onSelectAsset: (asset: string) => void;
+}
+
+export function YieldCalculator({
+  products,
+  onSelectAsset,
+}: YieldCalculatorProps) {
+  const [asset, setAsset] = useState("USDT");
+  const [principalStr, setPrincipalStr] = useState("10000");
+  const [days, setDays] = useState(30);
+  const [flexibleOnly, setFlexibleOnly] = useState(true);
+  const [expandedId, setExpandedId] = useState<string | null>(null);
+
+  const principal = useMemo(() => {
+    const parsed = Number.parseFloat(principalStr);
+    return Number.isFinite(parsed) && parsed > 0 ? parsed : 0;
+  }, [principalStr]);
+
+  const simulations = useMemo(() => {
+    const cleanAsset = asset.trim().toUpperCase();
+    const candidates = products.filter(
+      (p) =>
+        p.asset === cleanAsset &&
+        p.status === "available" &&
+        (!flexibleOnly || p.productType === "flexible")
+    );
+
+    // Pick best product per exchange for this principal
+    const bestByExchange = new Map<
+      ExchangeId,
+      ReturnType<typeof simulateProductYield>
+    >();
+
+    for (const prod of candidates) {
+      const sim = simulateProductYield(prod, principal, days);
+      const prev = bestByExchange.get(prod.exchange);
+      if (!prev || sim.effectiveApr > prev.effectiveApr) {
+        bestByExchange.set(prod.exchange, sim);
+      }
+    }
+
+    return Array.from(bestByExchange.values()).sort(
+      (a, b) => b.projectedEarnings - a.projectedEarnings
+    );
+  }, [products, asset, principal, days, flexibleOnly]);
+
+  const topEarnings = simulations[0]?.projectedEarnings ?? 0;
+
+  function formatTokenAmount(val: number): string {
+    if (val >= 1000) return val.toLocaleString("en-US", { maximumFractionDigits: 2 });
+    if (val >= 1) return val.toFixed(4);
+    if (val >= 0.0001) return val.toFixed(6);
+    return val.toFixed(8);
+  }
+
+  return (
+    <section className="rounded-2xl border border-slate-800/90 bg-slate-900/55 backdrop-blur-md p-5">
+      <div className="flex flex-wrap items-start justify-between gap-3 mb-5">
+        <div>
+          <h2 className="text-base font-semibold text-white flex items-center gap-2">
+            <Calculator className="h-4 w-4 text-emerald-400" />
+            智能阶梯收益计算器
+          </h2>
+          <p className="text-xs text-slate-400 mt-0.5">
+            自动按各交易所小额加息上限与超额基础利率分段计算，还原大额投入的真实综合年化
+          </p>
+        </div>
+
+        <label className="inline-flex items-center gap-2 text-xs text-slate-300 cursor-pointer select-none">
+          <input
+            type="checkbox"
+            checked={flexibleOnly}
+            onChange={(e) => setFlexibleOnly(e.target.checked)}
+            className="rounded border-slate-700 bg-slate-950 text-emerald-500 focus:ring-emerald-500/40"
+          />
+          仅对比活期产品
+        </label>
+      </div>
+
+      {/* Controls */}
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-5">
+        {/* Coin selector */}
+        <div className="space-y-2">
+          <label className="text-xs font-medium text-slate-400">投入币种</label>
+          <input
+            type="text"
+            value={asset}
+            onChange={(e) => setAsset(e.target.value.toUpperCase())}
+            placeholder="输入币种，如 USDT"
+            className="w-full rounded-xl border border-slate-700/80 bg-slate-950/70 px-3.5 py-2.5 text-sm font-semibold text-white placeholder:text-slate-500 focus:border-emerald-500/60 focus:outline-none"
+          />
+          <div className="flex flex-wrap gap-1.5">
+            {QUICK_ASSETS.map((sym) => (
+              <button
+                key={sym}
+                type="button"
+                onClick={() => {
+                  setAsset(sym);
+                  if (sym === "BTC") setPrincipalStr("1");
+                  else if (sym === "ETH") setPrincipalStr("10");
+                  else if (sym === "SOL") setPrincipalStr("100");
+                  else if (sym === "BNB") setPrincipalStr("20");
+                  else setPrincipalStr("10000");
+                }}
+                className={`rounded-lg px-2 py-1 text-[11px] font-medium transition-colors ${
+                  asset === sym
+                    ? "bg-emerald-500/20 text-emerald-300 border border-emerald-500/40"
+                    : "bg-slate-800/70 text-slate-400 border border-slate-700/50 hover:text-slate-200"
+                }`}
+              >
+                {sym}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* Principal input */}
+        <div className="space-y-2">
+          <label className="text-xs font-medium text-slate-400">
+            投入数量 ({asset || "TOKEN"})
+          </label>
+          <input
+            type="number"
+            min="0"
+            step="any"
+            value={principalStr}
+            onChange={(e) => setPrincipalStr(e.target.value)}
+            className="w-full rounded-xl border border-slate-700/80 bg-slate-950/70 px-3.5 py-2.5 text-sm font-semibold text-white tabular-nums focus:border-emerald-500/60 focus:outline-none"
+          />
+          <div className="flex flex-wrap gap-1.5">
+            {["200", "1000", "10000", "100000"].map((amt) => (
+              <button
+                key={amt}
+                type="button"
+                onClick={() => setPrincipalStr(amt)}
+                className="rounded-lg bg-slate-800/70 border border-slate-700/50 px-2 py-1 text-[11px] text-slate-400 hover:text-slate-200 tabular-nums"
+              >
+                {Number(amt).toLocaleString()}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* Holding days */}
+        <div className="space-y-2">
+          <label className="text-xs font-medium text-slate-400">持有天数</label>
+          <div className="flex items-center gap-2">
+            <input
+              type="number"
+              min="1"
+              max="3650"
+              value={days}
+              onChange={(e) =>
+                setDays(Math.max(1, Number.parseInt(e.target.value, 10) || 1))
+              }
+              className="w-full rounded-xl border border-slate-700/80 bg-slate-950/70 px-3.5 py-2.5 text-sm font-semibold text-white tabular-nums focus:border-emerald-500/60 focus:outline-none"
+            />
+            <span className="text-xs text-slate-400 shrink-0">天</span>
+          </div>
+          <div className="flex flex-wrap gap-1.5">
+            {QUICK_DAYS.map((d) => (
+              <button
+                key={d}
+                type="button"
+                onClick={() => setDays(d)}
+                className={`rounded-lg px-2.5 py-1 text-[11px] font-medium tabular-nums transition-colors ${
+                  days === d
+                    ? "bg-cyan-500/20 text-cyan-300 border border-cyan-500/40"
+                    : "bg-slate-800/70 text-slate-400 border border-slate-700/50 hover:text-slate-200"
+                }`}
+              >
+                {d === 365 ? "1 年" : `${d} 天`}
+              </button>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      {/* Results */}
+      {simulations.length === 0 ? (
+        <div className="rounded-xl border border-dashed border-slate-800 bg-slate-950/40 py-8 text-center text-sm text-slate-400">
+          未找到 <span className="text-white font-semibold">{asset}</span> 的可申购产品，试试切换其他币种或取消「仅对比活期产品」。
+        </div>
+      ) : (
+        <div className="space-y-2.5">
+          {simulations.map((sim, idx) => {
+            const isWinner = idx === 0 && sim.projectedEarnings > 0;
+            const barWidth =
+              topEarnings > 0
+                ? Math.max(4, (sim.projectedEarnings / topEarnings) * 100)
+                : 0;
+            const isExpanded = expandedId === sim.product.id;
+
+            return (
+              <div
+                key={sim.product.id}
+                className={`rounded-xl border transition-colors ${
+                  isWinner
+                    ? "border-emerald-500/40 bg-emerald-500/[0.07]"
+                    : "border-slate-800/90 bg-slate-950/50"
+                }`}
+              >
+                <div className="p-3.5">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div className="flex items-center gap-2.5">
+                      <ExchangeBadge exchange={sim.product.exchange} />
+                      <span className="text-xs text-slate-300">
+                        {sim.product.categoryLabel}
+                      </span>
+                      {isWinner && (
+                        <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/20 px-2 py-0.5 text-[10px] font-semibold text-emerald-300">
+                          <Sparkles className="h-3 w-3" />
+                          当前最优
+                        </span>
+                      )}
+                    </div>
+
+                    <div className="flex items-center gap-5 tabular-nums">
+                      <div className="text-right">
+                        <div className="text-[11px] text-slate-400">
+                          真实综合年化
+                        </div>
+                        <div
+                          className={`text-sm font-bold ${
+                            isWinner ? "text-emerald-300" : "text-white"
+                          }`}
+                        >
+                          {sim.effectiveApr.toFixed(2)}%
+                        </div>
+                      </div>
+
+                      <div className="text-right min-w-[120px]">
+                        <div className="text-[11px] text-slate-400">
+                          预计 {days} 天收益
+                        </div>
+                        <div
+                          className={`text-sm font-bold ${
+                            isWinner ? "text-emerald-300" : "text-slate-100"
+                          }`}
+                        >
+                          +{formatTokenAmount(sim.projectedEarnings)}{" "}
+                          <span className="text-xs font-normal text-slate-400">
+                            {sim.product.asset}
+                          </span>
+                        </div>
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setExpandedId(isExpanded ? null : sim.product.id)
+                        }
+                        className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-800 hover:text-white transition-colors"
+                        title="查看阶梯拆解"
+                      >
+                        {isExpanded ? (
+                          <ChevronUp className="h-4 w-4" />
+                        ) : (
+                          <ChevronDown className="h-4 w-4" />
+                        )}
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Relative bar */}
+                  <div className="mt-2.5 h-1.5 w-full overflow-hidden rounded-full bg-slate-800/80">
+                    <div
+                      className={`h-full rounded-full transition-all duration-300 ${
+                        isWinner
+                          ? "bg-gradient-to-r from-emerald-500 to-cyan-400"
+                          : "bg-slate-500/70"
+                      }`}
+                      style={{ width: `${barWidth}%` }}
+                    />
+                  </div>
+                </div>
+
+                {isExpanded && (
+                  <div className="border-t border-slate-800/70 bg-slate-950/60 px-4 py-3 text-xs space-y-2">
+                    <div className="flex items-center justify-between text-slate-400">
+                      <span>分段计息拆解（日均约 +{formatTokenAmount(sim.dailyEarnings)} {sim.product.asset}）</span>
+                      <button
+                        type="button"
+                        onClick={() => onSelectAsset(sim.product.asset)}
+                        className="text-emerald-400 hover:text-emerald-300 underline underline-offset-2"
+                      >
+                        查看 {sim.product.asset} 全部产品 →
+                      </button>
+                    </div>
+                    <div className="space-y-1.5">
+                      {sim.tierBreakdown.map((t, i) => (
+                        <div
+                          key={i}
+                          className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-slate-900/80 px-3 py-1.5 tabular-nums"
+                        >
+                          <span className="text-slate-300">{t.label}</span>
+                          <span className="text-slate-400">
+                            适用本金 {formatTokenAmount(t.allocated)} {sim.product.asset}
+                          </span>
+                          <span className="font-semibold text-emerald-300">
+                            {t.apr.toFixed(2)}% APR → +{formatTokenAmount(t.earnings)}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </section>
+  );
+}
