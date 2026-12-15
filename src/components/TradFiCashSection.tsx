@@ -5,7 +5,6 @@ import {
   Building2,
   Coins,
   ExternalLink,
-  Globe,
   Landmark,
   ShieldCheck,
   TrendingUp,
@@ -119,10 +118,10 @@ export function TradFiCashSection({
             <tr className="border-b border-slate-800/70 bg-slate-950/45 text-[11px] uppercase tracking-wider text-slate-400">
               <th className="py-2.5 pl-5 pr-3 font-medium">标的 / 发行方</th>
               <th className="py-2.5 px-3 font-medium">评级</th>
-              <th className="py-2.5 px-3 font-medium">购买 / 参与渠道</th>
+              <th className="py-2.5 px-3 font-medium">起息 / 流动性</th>
               <th className="py-2.5 px-3 font-medium text-right">实时年化</th>
               <th className="py-2.5 px-3 font-medium text-right">较 USDT 活期</th>
-              <th className="py-2.5 px-3 font-medium text-right">现货价 / TVL</th>
+              <th className="py-2.5 px-3 font-medium text-right hidden lg:table-cell">现货价 / TVL</th>
               <th className="py-2.5 pl-3 pr-5 font-medium text-right">直达认购</th>
             </tr>
           </thead>
@@ -185,18 +184,23 @@ export function TradFiCashSection({
                     </td>
 
                     <td className="py-3.5 px-3">
-                      <div className="flex flex-wrap gap-1">
-                        {item.spotVenues.map((v) => (
-                          <span
-                            key={v}
-                            className="rounded bg-slate-800/90 border border-slate-700/70 px-1.5 py-0.5 text-[10px] text-slate-200 whitespace-nowrap"
-                          >
-                            {v}
-                          </span>
-                        ))}
-                      </div>
-                      <div className="text-[10px] text-slate-400 mt-1 max-w-xs">
-                        {item.accessNote}
+                      <div className="space-y-1">
+                        <div className="text-[11px] font-medium text-emerald-300">
+                          {item.liquidity}
+                        </div>
+                        <div className="text-[10px] text-slate-400">
+                          起息：{item.accrualStart}
+                        </div>
+                        <div className="flex flex-wrap gap-1 pt-0.5">
+                          {item.spotVenues.map((v) => (
+                            <span
+                              key={v}
+                              className="rounded bg-slate-800/90 border border-slate-700/70 px-1.5 py-0.5 text-[10px] text-slate-300 whitespace-nowrap"
+                            >
+                              {v}
+                            </span>
+                          ))}
+                        </div>
                       </div>
                     </td>
 
@@ -230,7 +234,7 @@ export function TradFiCashSection({
                       )}
                     </td>
 
-                    <td className="py-3.5 px-3 text-right tabular-nums whitespace-nowrap">
+                    <td className="py-3.5 px-3 text-right tabular-nums whitespace-nowrap hidden lg:table-cell">
                       {item.spotPrice !== null && (
                         <div className="text-xs font-semibold text-slate-100">
                           ${item.spotPrice.toFixed(4)}
@@ -289,7 +293,7 @@ export function TradFiCashSection({
               </span>
             </div>
             <p className="text-xs text-slate-400 mt-1">
-              覆盖 ① 币安券商直连真美债 ETF、② OKX/Bybit/Gate 7×24h 生息美元与代币化美债、③ 贝莱德/Sky/Circle/Ondo 链上美债 RWA
+              覆盖 ① 币安券商直连真美债 ETF、② OKX / Bybit / Gate / BIT.com 7×24h 生息美元与美债代币、③ 贝莱德 / Sky / Circle / Ondo 链上美债 RWA
             </p>
           </div>
 
@@ -427,12 +431,12 @@ export function TradFiCashSection({
         </div>
       </div>
 
-      {/* Route 2: CEX 7x24h Yield Dollars & Tokenized Treasuries (OKX USDG / Ondo USDY / sUSDe) */}
+      {/* Route 2: CEX 7x24h Yield Dollars & Tokenized Treasuries (OKX USDG / BIT.com STBT / Ondo USDY / sUSDe) */}
       {showCexRwa &&
         renderRwaTable(
           cexRwa,
-          "交易所 7×24h 生息美元 & 代币化美债（OKX / Bybit / Gate.io）",
-          "用 USDT 随买随卖，不受美股开盘时间限制",
+          "交易所生息美元 & 代币化美债（OKX / BIT.com / Bybit / Gate.io）",
+          "含 OKX USDG、BIT.com Matrixdock STBT、Ondo USDY 等",
           "路线 ②",
           "bg-cyan-500/15 text-cyan-300 border-cyan-500/30"
         )}
@@ -467,9 +471,9 @@ export function TradFiCashSection({
                 <tr className="border-b border-slate-800/70 bg-slate-950/45 text-[11px] uppercase tracking-wider text-slate-400">
                   <th className="py-2.5 pl-5 pr-3 font-medium">ETF 标的 / 底层说明</th>
                   <th className="py-2.5 px-3 font-medium">评级</th>
+                  <th className="py-2.5 px-3 font-medium">起息 / 流动性</th>
                   <th className="py-2.5 px-3 font-medium text-right">最新市价</th>
                   <th className="py-2.5 px-3 font-medium text-right">近 1 年回报</th>
-                  <th className="py-2.5 px-3 font-medium text-right">近 12 月派息率</th>
                   <th className="py-2.5 px-3 font-medium text-right">较 USDT 活期</th>
                   <th className="py-2.5 px-3 font-medium text-right hidden lg:table-cell">费率 / 规模</th>
                   <th className="py-2.5 pl-3 pr-5 font-medium text-right">直达认购</th>
@@ -527,6 +531,15 @@ export function TradFiCashSection({
                           <RatingBadge rating={rating} showRiskLabel size="xs" />
                         </td>
 
+                        <td className="py-3.5 px-3 whitespace-nowrap">
+                          <div className="text-[11px] font-medium text-amber-200">
+                            {etf.liquidity}
+                          </div>
+                          <div className="text-[10px] text-slate-400 mt-0.5">
+                            {etf.accrualStart}
+                          </div>
+                        </td>
+
                         <td className="py-3.5 px-3 text-right tabular-nums whitespace-nowrap">
                           <div className="font-semibold text-slate-100">
                             ${etf.price.toFixed(2)}
@@ -547,23 +560,11 @@ export function TradFiCashSection({
                           <span className="text-base font-bold text-amber-300">
                             {etf.return1Y.toFixed(2)}%
                           </span>
-                          {etf.returnYtd !== null && (
-                            <div className="text-[10px] text-slate-400">
-                              YTD {etf.returnYtd.toFixed(2)}%
-                            </div>
-                          )}
-                        </td>
-
-                        <td className="py-3.5 px-3 text-right tabular-nums whitespace-nowrap">
-                          {etf.dividendYield !== null ? (
-                            <span className="font-medium text-slate-200">
-                              {etf.dividendYield.toFixed(2)}%
-                            </span>
-                          ) : (
-                            <span className="text-xs text-violet-300">
-                              净值累积
-                            </span>
-                          )}
+                          <div className="text-[10px] text-slate-400">
+                            {etf.dividendYield !== null
+                              ? `12M派息 ${etf.dividendYield.toFixed(2)}%`
+                              : "净值累积"}
+                          </div>
                         </td>
 
                         <td className="py-3.5 px-3 text-right tabular-nums whitespace-nowrap">
@@ -628,11 +629,26 @@ export function TradFiCashSection({
       <div className="border-t border-slate-800/80 bg-slate-950/45 px-5 py-3 text-[11px] text-slate-400 flex flex-wrap items-center justify-between gap-2">
         <span className="inline-flex items-center gap-1.5">
           <Coins className="h-3.5 w-3.5 text-amber-400 shrink-0" />
-          提示：路线 ① 适合追求最纯正合规美债 ETF（BOXX 不派息规避分红税）；路线 ② 最省心、7×24h 用 USDT 随时买卖；路线 ③ 中 Sky sUSDS 无 KYC 散户可用，BUIDL/USYC/OUSG 面向合格投资者。
+          提示：路线 ① 适合追求最纯正合规美债 ETF（BOXX 不派息规避分红税）；路线 ② 含 OKX USDG、BIT.com STBT 与 Ondo USDY；路线 ③ 中 Sky sUSDS 无 KYC 散户可用。
         </span>
-        <span className="inline-flex items-center gap-1 text-slate-500">
-          <Globe className="h-3 w-3" />
-          sUSDe 属加密资金费率策略，非无风险美债
+        <span className="inline-flex flex-wrap items-center gap-2 text-slate-400">
+          <span>BIT.com（原 Matrixport）活期/定期需登录查看报价：</span>
+          <a
+            href="https://www.bit.com/invest/flexisaving"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-indigo-300 hover:text-indigo-200 underline underline-offset-2"
+          >
+            Balance+ 活期 ↗
+          </a>
+          <a
+            href="https://www.bit.com/invest/fixed-income"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-indigo-300 hover:text-indigo-200 underline underline-offset-2"
+          >
+            定期固收 ↗
+          </a>
         </span>
       </div>
     </section>

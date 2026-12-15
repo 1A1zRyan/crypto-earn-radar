@@ -23,6 +23,9 @@ export interface EarnProduct {
   maxAmount?: string;
   status: "available" | "sold_out";
   categoryLabel: string;
+  accrualStart: string; // e.g. "下一分钟起息", "下一整点起息", "次日 00:00 UTC (T+1)"
+  liquidity: string; // e.g. "随时申赎 (T+0)", "到期 T+1", "赎回 T+8"
+  liquidityTier: "instant" | "short" | "locked";
   sourceUrl: string;
   extraNote?: string;
 }

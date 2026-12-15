@@ -11,6 +11,8 @@ export interface TradFiEtfItem {
   expenseRatio: string;
   aum: string;
   payoutFrequency: string;
+  accrualStart: string;
+  liquidity: string;
   sourceUrl: string;
 }
 
@@ -34,6 +36,8 @@ export interface RwaYieldItem {
   spotPrice: number | null; // live CEX spot price if tradeable on CEX
   spotVenues: string[]; // e.g. ["OKX", "Bybit", "Gate.io"]
   accessNote: string; // KYC / Web3 / 24/7 note
+  accrualStart: string;
+  liquidity: string;
   cnSummary: string;
   sourceUrl: string;
   subscribeLinks: SubscribeLink[];
@@ -115,6 +119,8 @@ interface LlamaPoolMeta {
   isTreasuryBacked: boolean;
   spotVenues: string[];
   accessNote: string;
+  accrualStart: string;
+  liquidity: string;
   cnSummary: string;
   sourceUrl: string;
   subscribeLinks: SubscribeLink[];
@@ -133,11 +139,33 @@ const LLAMA_RWA_POOLS: LlamaPoolMeta[] = [
     isTreasuryBacked: true,
     spotVenues: ["Bybit 现货", "Gate.io 现货", "链上"],
     accessNote: "交易所 USDT 7×24h 随买随卖 · 收益每日滚入币价",
+    accrualStart: "买入即随净值逐日起息",
+    liquidity: "7×24h 现货买卖 (T+0)",
     cnSummary: "短期美国国债与银行活期背书，净值随收益逐日递增（市价 > $1）",
     sourceUrl: "https://ondo.finance/usdy",
     subscribeLinks: [
       { label: "Bybit 购买", url: "https://www.bybit.com/en/trade/spot/USDY/USDT" },
       { label: "Gate 购买", url: "https://www.gate.com/zh/trade/USDY_USDT" },
+    ],
+  },
+  {
+    id: "bit-matrixdock-stbt",
+    poolId: "723797ce-f2ec-49a9-8463-7e57e02b6ea5",
+    symbol: "STBT",
+    name: "BIT.com · Matrixdock 短期美债代币",
+    issuer: "BIT.com (Matrixport / Matrixdock)",
+    route: "cex_yield_dollar",
+    riskTag: "美债背书",
+    isTreasuryBacked: true,
+    spotVenues: ["BIT.com RWA", "Matrixdock", "Ethereum"],
+    accessNote: "新加坡 MAS 持牌机构生态 · 100% 6个月内美国国库券与逆回购",
+    accrualStart: "美东银行工作日 T+1 每日 Rebase",
+    liquidity: "≤$1M 支持 T+0（常规 T+1）",
+    cnSummary: "BIT.com（原 Matrixport）生态旗舰美债 RWA，每日自动复利派息",
+    sourceUrl: "https://www.bit.com/sg/invest/rwas#treasury",
+    subscribeLinks: [
+      { label: "BIT.com 认购", url: "https://www.bit.com/sg/invest/rwas#treasury" },
+      { label: "Matrixdock", url: "https://www.matrixdock.com/stbt" },
     ],
   },
   {
@@ -151,6 +179,8 @@ const LLAMA_RWA_POOLS: LlamaPoolMeta[] = [
     isTreasuryBacked: false,
     spotVenues: ["Bybit 现货 USDe", "Gate.io / OKX", "链上质押"],
     accessNote: "非美债，收益来自现货+合约资金费率，熊市存在回落风险",
+    accrualStart: "质押立即起息（每 8h 结算）",
+    liquidity: "官方解押 T+7（现货 USDe 可 T+0）",
     cnSummary: "Delta 中性加密对冲生息美元，高收益但波动高于美债",
     sourceUrl: "https://app.ethena.fi/earn",
     subscribeLinks: [
@@ -169,6 +199,8 @@ const LLAMA_RWA_POOLS: LlamaPoolMeta[] = [
     isTreasuryBacked: true,
     spotVenues: ["Ethereum / Solana / BSC"],
     accessNote: "机构/合格投资者白名单 · 100% 现金、美债与回购",
+    accrualStart: "美东工作日 T+1 起息（按月派发）",
+    liquidity: "Circle 池 T+0 / 常规 T+1",
     cnSummary: "贝莱德官方链上美元货币市场基金，行业 RWA 利率风向标",
     sourceUrl: "https://securitize.io/blackrock/buidl",
     subscribeLinks: [
@@ -186,6 +218,8 @@ const LLAMA_RWA_POOLS: LlamaPoolMeta[] = [
     isTreasuryBacked: true,
     spotVenues: ["OKX / Bybit Web3 钱包", "Ethereum / Arbitrum"],
     accessNote: "无 KYC · Web3 钱包直连、7×24h 随存随取",
+    accrualStart: "存入即逐区块实时起息",
+    liquidity: "7×24h 随时无损申赎 (T+0)",
     cnSummary: "底层混合美债 RWA 与加密超额抵押借贷，散户最易触达的链上美元储蓄",
     sourceUrl: "https://app.sky.money/?widget=savings",
     subscribeLinks: [
@@ -203,6 +237,8 @@ const LLAMA_RWA_POOLS: LlamaPoolMeta[] = [
     isTreasuryBacked: true,
     spotVenues: ["BSC / Ethereum", "机构托管"],
     accessNote: "非美合格投资者 / 机构 KYC · T+0 赎回至 USDC",
+    accrualStart: "美东工作日 T+1 起息",
+    liquidity: "T+0 即时赎回至 USDC",
     cnSummary: "Circle 旗下短期美债与隔夜逆回购货币基金代币，TVL 稳居前列",
     sourceUrl: "https://www.circle.com/usyc",
     subscribeLinks: [
@@ -220,6 +256,8 @@ const LLAMA_RWA_POOLS: LlamaPoolMeta[] = [
     isTreasuryBacked: true,
     spotVenues: ["Ethereum / XRPL"],
     accessNote: "合格买方 KYC · 底层直配贝莱德 BUIDL 等短期美债",
+    accrualStart: "美东工作日 T+1 起息",
+    liquidity: "24/7 即时赎回至 USDC (T+0)",
     cnSummary: "机构级链上短期美国国债基金，支持 24/7 即时铸造与赎回",
     sourceUrl: "https://ondo.finance/ousg",
     subscribeLinks: [
@@ -349,6 +387,8 @@ async function fetchSingleEtf(
         : "—",
     aum: typeof page?.aum === "string" && page.aum ? page.aum : "—",
     payoutFrequency: translateFrequency(page?.payoutFrequency),
+    accrualStart: "美股成交即享净值/分红权",
+    liquidity: "24/5 随时买卖（T+1 交割）",
     sourceUrl: "https://www.binance.com/zh-CN/earn",
   };
 }
@@ -445,6 +485,8 @@ async function fetchOkxUsdg(): Promise<RwaYieldItem | null> {
       spotPrice,
       spotVenues: ["OKX 持仓生息", "Bybit / Gate.io 现货"],
       accessNote: "无需锁仓或手动申购 · 持有 USDG 自动派息（地区合规为准）",
+      accrualStart: "持仓次日快照起息（按周派发）",
+      liquidity: "7×24h 随时买卖/提现 (T+0)",
       cnSummary: "Paxos 在新加坡 MAS 框架下发行，1:1 美元稳定币、底层以短期美债背书",
       sourceUrl: "https://www.okx.com/usdg",
       subscribeLinks: [
@@ -527,6 +569,8 @@ async function fetchLlamaRwaPool(
     spotPrice: spotPrices.get(meta.symbol) ?? null,
     spotVenues: meta.spotVenues,
     accessNote: meta.accessNote,
+    accrualStart: meta.accrualStart,
+    liquidity: meta.liquidity,
     cnSummary: meta.cnSummary,
     sourceUrl: meta.sourceUrl,
     subscribeLinks: meta.subscribeLinks,

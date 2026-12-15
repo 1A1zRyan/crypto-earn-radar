@@ -296,6 +296,22 @@ export function AssetDetailDrawer({
                     {p.extraNote && (
                       <p className="text-[11px] text-slate-400">{p.extraNote}</p>
                     )}
+                    <div className="flex flex-wrap items-center gap-2 pt-0.5 text-[10px]">
+                      <span className="rounded bg-slate-800/90 border border-slate-700/70 px-1.5 py-0.5 text-slate-300">
+                        起息：{p.accrualStart}
+                      </span>
+                      <span
+                        className={`rounded border px-1.5 py-0.5 font-medium ${
+                          p.liquidityTier === "instant"
+                            ? "bg-emerald-500/10 text-emerald-300 border-emerald-500/25"
+                            : p.liquidityTier === "short"
+                            ? "bg-amber-500/10 text-amber-300 border-amber-500/25"
+                            : "bg-rose-500/10 text-rose-300 border-rose-500/25"
+                        }`}
+                      >
+                        流动性：{p.liquidity}
+                      </span>
+                    </div>
                   </div>
 
                   <div className="text-right tabular-nums shrink-0">

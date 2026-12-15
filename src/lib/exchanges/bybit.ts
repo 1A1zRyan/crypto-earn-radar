@@ -22,6 +22,8 @@ interface BybitEarnItem {
   duration?: string;
   term?: number;
   swapCoin?: string;
+  rewardIntervalMinute?: number;
+  redeemProcessingMinute?: number;
   hasTieredApr?: boolean;
   tierAprDetails?: BybitTierDetail[];
   bonusEvents?: BybitBonusEvent[];
@@ -163,6 +165,37 @@ export async function fetchBybitEarn(): Promise<EarnProduct[]> {
       ? `Easy Earn 定期 ${termDays}天`
       : "Easy Earn 活期";
 
+    const redeemMin = Number(item.redeemProcessingMinute ?? 0);
+    let accrualStart = "下一整点小时起息";
+    let liquidity = "随时申赎 (T+0 实时)";
+    let liquidityTier: EarnProduct["liquidityTier"] = "instant";
+
+    if (isOnChain) {
+      accrualStart =
+        item.rewardIntervalMinute && item.rewardIntervalMinute <= 60
+          ? "下一整点小时起息"
+          : "次日 (T+1) 起息";
+
+      if (termDays) {
+        liquidity = `锁仓 ${termDays}天到期赎回`;
+        liquidityTier = "locked";
+      } else if (redeemMin > 0) {
+        const daysNeeded = Math.max(1, Math.round(redeemMin / 1440));
+        liquidity =
+          redeemMin < 1440
+            ? `约 ${Math.max(1, Math.round(redeemMin / 60))} 小时到账`
+            : `赎回 T+${daysNeeded}（约 ${daysNeeded} 天）`;
+        liquidityTier = daysNeeded <= 3 ? "short" : "locked";
+      } else {
+        liquidity = "随时申请赎回 (T+0~T+1)";
+        liquidityTier = "short";
+      }
+    } else if (termDays) {
+      accrualStart = "次日 00:00 UTC (T+1)";
+      liquidity = `锁仓 ${termDays}天到期自动赎回`;
+      liquidityTier = "locked";
+    }
+
     products.push({
       id: `bybit-${item.category.toLowerCase()}-${item.productId}`,
       exchange: "bybit",
@@ -177,6 +210,9 @@ export async function fetchBybitEarn(): Promise<EarnProduct[]> {
       maxAmount: item.maxStakeAmount || undefined,
       status: item.status === "Available" ? "available" : "sold_out",
       categoryLabel,
+      accrualStart,
+      liquidity,
+      liquidityTier,
       sourceUrl: isOnChain
         ? "https://www.bybit.com/en/earn/on-chain-earn"
         : "https://www.bybit.com/en/earn/easy-earn",

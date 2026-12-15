@@ -101,7 +101,7 @@ export function ComparisonMatrix({
             </span>
           </h2>
           <p className="text-xs text-slate-400 mt-0.5">
-            默认聚焦稳定币、BTC 与 ETH；悬停可看阶梯限额，点击任意行查看 48 小时历史利率曲线
+            默认聚焦稳定币、BTC 与 ETH · 活期起息：Binance 下一分钟、OKX/Bybit/Gate 下一整点，均支持 T+0 随时申赎
           </p>
         </div>
         <span className="text-xs text-slate-400">
@@ -163,11 +163,18 @@ export function ComparisonMatrix({
                     rateMode === "base" ? prod.baseApr : prod.apr;
                   const altRate =
                     rateMode === "base" ? prod.apr : prod.baseApr;
-                  const tierTooltip = prod.tiers?.length
-                    ? prod.tiers
-                        .map((t) => `${t.label}: ${t.apr.toFixed(2)}%`)
-                        .join(" | ")
-                    : prod.extraNote;
+                  const tierTooltipParts = [
+                    `起息：${prod.accrualStart}`,
+                    `流动性：${prod.liquidity}`,
+                    ...(prod.tiers?.length
+                      ? prod.tiers.map(
+                          (t) => `${t.label}: ${t.apr.toFixed(2)}%`
+                        )
+                      : prod.extraNote
+                      ? [prod.extraNote]
+                      : []),
+                  ];
+                  const tierTooltip = tierTooltipParts.join(" | ");
 
                   return (
                     <td

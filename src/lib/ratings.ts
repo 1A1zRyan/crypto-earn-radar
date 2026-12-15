@@ -109,10 +109,14 @@ export function getRwaRating(item: RwaYieldItem): RatingInfo {
       };
     case "USYC":
     case "OUSG":
+    case "STBT":
       return {
         grade: "AA+",
         riskLabel: "极低风险",
-        summary: "底层 100% 短期美国国债与回购（或 BUIDL），合规发行与资产隔离托管",
+        summary:
+          item.symbol === "STBT"
+            ? "BIT.com（原 Matrixport / Matrixdock）旗下美债代币 · 100% 6 个月内美国国库券与逆回购，独立 SPV 破产隔离与链上储备证明"
+            : "底层 100% 短期美国国债与回购（或 BUIDL），合规发行与资产隔离托管",
         tone: "emerald",
       };
     case "USDG":

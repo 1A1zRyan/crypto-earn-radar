@@ -240,6 +240,9 @@ export async function fetchOkxEarn(): Promise<EarnProduct[]> {
       durationDays: null,
       status: "available",
       categoryLabel: "简单赚币 活期",
+      accrualStart: "下一整点小时起息",
+      liquidity: "随时申赎 (T+0 实时)",
+      liquidityTier: "instant",
       sourceUrl: EXCHANGE_META.okx.earnUrl,
       extraNote,
     });
@@ -257,6 +260,9 @@ export async function fetchOkxEarn(): Promise<EarnProduct[]> {
       durationDays: fixed.durationDays,
       status: fixed.available ? "available" : "sold_out",
       categoryLabel: `简单赚币 定期 ${fixed.durationDays}天`,
+      accrualStart: "次日 (T+1) 起息",
+      liquidity: `到期自动赎回（锁仓 ${fixed.durationDays}天）`,
+      liquidityTier: "locked",
       sourceUrl: EXCHANGE_META.okx.earnUrl,
     });
   }

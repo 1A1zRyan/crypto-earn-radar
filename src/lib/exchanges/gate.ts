@@ -69,6 +69,9 @@ export async function fetchGateEarn(): Promise<EarnProduct[]> {
       maxAmount: meta?.max_lend_amount || undefined,
       status: "available",
       categoryLabel: "余币宝 活期",
+      accrualStart: "下一整点撮合起息",
+      liquidity: "随时申赎 (T+0 实时)",
+      liquidityTier: "instant",
       sourceUrl: EXCHANGE_META.gate.earnUrl,
       extraNote:
         apr >= 100

@@ -426,6 +426,31 @@ export function EarnDashboard({
                 <ChevronDown className="h-3 w-3" />
               )}
             </button>
+            <div
+              className="inline-flex items-center gap-1.5 rounded-lg border border-indigo-500/30 bg-indigo-500/10 px-2.5 py-1 text-[11px] text-indigo-200"
+              title="BIT.com（原 Matrixport）美债 STBT 已实时接入下方美元现金管理专区；Balance+ 活期与定期固收需登录官网查看实时报价"
+            >
+              <span className="font-semibold text-indigo-300">BIT.com</span>
+              <a
+                href="https://www.bit.com/invest/flexisaving"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-0.5 underline decoration-indigo-400/50 underline-offset-2 hover:text-white"
+              >
+                Balance+
+                <ExternalLink className="h-2.5 w-2.5" />
+              </a>
+              <span className="text-indigo-500">·</span>
+              <a
+                href="https://www.bit.com/invest/fixed-income"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-0.5 underline decoration-indigo-400/50 underline-offset-2 hover:text-white"
+              >
+                定期
+                <ExternalLink className="h-2.5 w-2.5" />
+              </a>
+            </div>
           </div>
 
           <div className="flex items-center gap-3 text-slate-400 tabular-nums">
@@ -853,11 +878,11 @@ export function EarnDashboard({
                       onClick={() => toggleSort("duration")}
                       className="inline-flex items-center gap-1 hover:text-white"
                     >
-                      期限
+                      起息 / 流动性
                       <ArrowDownUp className="h-3 w-3" />
                     </button>
                   </th>
-                  <th className="py-3 px-3 font-medium hidden lg:table-cell">
+                  <th className="py-3 px-3 font-medium hidden xl:table-cell">
                     备注 / 阶梯说明
                   </th>
                   <th className="py-3 pl-3 pr-5 font-medium text-right">认购</th>
@@ -950,11 +975,26 @@ export function EarnDashboard({
                         </div>
                       </td>
 
-                      <td className="py-3.5 px-3 text-right text-xs text-slate-300 tabular-nums whitespace-nowrap">
-                        {p.durationDays ? `${p.durationDays} 天` : "活期随存随取"}
+                      <td className="py-3.5 px-3 text-right text-xs whitespace-nowrap">
+                        <div className="inline-flex flex-col items-end gap-0.5">
+                          <span
+                            className={`inline-flex items-center rounded-md border px-1.5 py-0.5 text-[10px] font-medium ${
+                              p.liquidityTier === "instant"
+                                ? "bg-emerald-500/10 text-emerald-300 border-emerald-500/25"
+                                : p.liquidityTier === "short"
+                                ? "bg-amber-500/10 text-amber-300 border-amber-500/25"
+                                : "bg-rose-500/10 text-rose-300 border-rose-500/25"
+                            }`}
+                          >
+                            {p.liquidity}
+                          </span>
+                          <span className="text-[10px] text-slate-400">
+                            {p.accrualStart}
+                          </span>
+                        </div>
                       </td>
 
-                      <td className="py-3.5 px-3 text-xs text-slate-400 max-w-xs truncate hidden lg:table-cell">
+                      <td className="py-3.5 px-3 text-xs text-slate-400 max-w-xs truncate hidden xl:table-cell">
                         {p.extraNote || (p.minAmount ? `起投 ${p.minAmount} ${p.asset}` : "—")}
                       </td>
 
