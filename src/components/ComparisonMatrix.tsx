@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { ArrowUpRight, ChevronDown, ChevronUp, Crown, Layers } from "lucide-react";
+import { ArrowUpRight, ChevronDown, ChevronUp, Crown, ExternalLink, Layers } from "lucide-react";
 import {
   CORE_MATRIX_ASSETS,
   EarnProduct,
@@ -9,6 +9,8 @@ import {
   EXCHANGE_META,
   EXTRA_MATRIX_ASSETS,
 } from "@/lib/types";
+import { EXCHANGE_RATINGS } from "@/lib/ratings";
+import { RatingBadge } from "@/components/RatingBadge";
 
 const EXCHANGES: ExchangeId[] = ["binance", "okx", "bybit", "gate"];
 
@@ -114,13 +116,14 @@ export function ComparisonMatrix({
               <th className="py-3 pl-5 pr-3 font-medium">币种</th>
               {EXCHANGES.map((ex) => (
                 <th key={ex} className="py-3 px-3 font-medium text-right">
-                  <span className="inline-flex items-center gap-1.5">
+                  <div className="inline-flex items-center gap-1.5">
                     <span
                       className="h-2 w-2 rounded-full"
                       style={{ backgroundColor: EXCHANGE_META[ex].color }}
                     />
-                    {EXCHANGE_META[ex].name}
-                  </span>
+                    <span>{EXCHANGE_META[ex].name}</span>
+                    <RatingBadge rating={EXCHANGE_RATINGS[ex]} size="xs" />
+                  </div>
                 </th>
               ))}
               <th className="py-3 pl-3 pr-5 font-medium text-right">跨所利差</th>
@@ -191,7 +194,7 @@ export function ComparisonMatrix({
                             {displayRate.toFixed(2)}%
                           </span>
                         </div>
-                        <div className="flex items-center gap-1 text-[10px] text-slate-400 mt-0.5">
+                        <div className="flex items-center gap-1.5 text-[10px] text-slate-400 mt-0.5">
                           {prod.durationDays ? (
                             <span className="text-sky-400">
                               {prod.durationDays}天定期
@@ -208,6 +211,17 @@ export function ComparisonMatrix({
                           ) : (
                             <span>活期</span>
                           )}
+                          <a
+                            href={prod.sourceUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            onClick={(e) => e.stopPropagation()}
+                            title={`前往 ${EXCHANGE_META[ex].name} 认购 ${row.asset}`}
+                            className="inline-flex items-center gap-0.5 text-cyan-400/80 hover:text-cyan-300 transition-colors"
+                          >
+                            认购
+                            <ExternalLink className="h-2.5 w-2.5" />
+                          </a>
                         </div>
                       </div>
                     </td>

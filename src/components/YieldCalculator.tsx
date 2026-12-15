@@ -1,11 +1,13 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Calculator, ChevronDown, ChevronUp, Landmark, Sparkles } from "lucide-react";
+import { Calculator, ChevronDown, ChevronUp, ExternalLink, Landmark, Sparkles } from "lucide-react";
 import { EarnProduct, ExchangeId } from "@/lib/types";
 import { RwaYieldItem, TradFiEtfItem } from "@/lib/tradfi";
+import { getEarnProductRating, getEtfRating, getRwaRating } from "@/lib/ratings";
 import { simulateProductYield } from "@/lib/calculator";
 import { ExchangeBadge } from "@/components/ExchangeBadge";
+import { RatingBadge } from "@/components/RatingBadge";
 
 const QUICK_ASSETS = ["USDT", "USDC", "BTC", "ETH"];
 const QUICK_DAYS = [7, 30, 90, 365];
@@ -222,8 +224,12 @@ export function YieldCalculator({
               >
                 <div className="p-3.5">
                   <div className="flex flex-wrap items-center justify-between gap-3">
-                    <div className="flex items-center gap-2.5">
+                    <div className="flex flex-wrap items-center gap-2">
                       <ExchangeBadge exchange={sim.product.exchange} />
+                      <RatingBadge
+                        rating={getEarnProductRating(sim.product)}
+                        size="xs"
+                      />
                       <span className="text-xs text-slate-300">
                         {sim.product.categoryLabel}
                       </span>
@@ -235,7 +241,7 @@ export function YieldCalculator({
                       )}
                     </div>
 
-                    <div className="flex items-center gap-5 tabular-nums">
+                    <div className="flex flex-wrap items-center gap-4 tabular-nums">
                       <div className="text-right">
                         <div className="text-[11px] text-slate-400">
                           真实综合年化
@@ -249,7 +255,7 @@ export function YieldCalculator({
                         </div>
                       </div>
 
-                      <div className="text-right min-w-[120px]">
+                      <div className="text-right min-w-[115px]">
                         <div className="text-[11px] text-slate-400">
                           预计 {days} 天收益
                         </div>
@@ -264,6 +270,16 @@ export function YieldCalculator({
                           </span>
                         </div>
                       </div>
+
+                      <a
+                        href={sim.product.sourceUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 rounded-lg border border-emerald-500/35 bg-emerald-500/10 px-2.5 py-1.5 text-xs font-medium text-emerald-300 hover:bg-emerald-500/20 hover:text-white transition-colors"
+                      >
+                        去认购
+                        <ExternalLink className="h-3 w-3" />
+                      </a>
 
                       <button
                         type="button"
@@ -350,18 +366,21 @@ export function YieldCalculator({
                     const estGain =
                       principal * (etf.return1Y / 100) * (days / 365);
                     return (
-                      <div
+                      <a
                         key={`etf-${sym}`}
-                        className="rounded-lg border border-slate-800/90 bg-slate-950/65 px-3 py-2 flex items-center justify-between tabular-nums"
+                        href={etf.sourceUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="rounded-lg border border-slate-800/90 bg-slate-950/65 px-3 py-2 flex items-center justify-between tabular-nums hover:border-amber-500/45 transition-colors group"
                       >
                         <div>
-                          <div className="text-xs font-bold text-amber-300">
-                            {etf.symbol}{" "}
-                            <span className="text-[10px] font-normal text-slate-400">
-                              美债ETF
+                          <div className="flex items-center gap-1.5">
+                            <span className="text-xs font-bold text-amber-300">
+                              {etf.symbol}
                             </span>
+                            <RatingBadge rating={getEtfRating(etf)} size="xs" />
                           </div>
-                          <div className="text-[10px] text-slate-400">
+                          <div className="text-[10px] text-slate-400 mt-0.5">
                             1年回报 {etf.return1Y.toFixed(2)}%
                           </div>
                         </div>
@@ -369,11 +388,12 @@ export function YieldCalculator({
                           <div className="text-xs font-bold text-emerald-300">
                             +{formatTokenAmount(estGain)} USD
                           </div>
-                          <div className="text-[10px] text-slate-500">
-                            {days}天预估
+                          <div className="text-[10px] text-amber-300/80 inline-flex items-center gap-0.5 group-hover:text-amber-200">
+                            币安购买
+                            <ExternalLink className="h-2.5 w-2.5" />
                           </div>
                         </div>
-                      </div>
+                      </a>
                     );
                   })}
                   {REFERENCE_RWAS.map((sym) => {
@@ -381,19 +401,27 @@ export function YieldCalculator({
                     if (!rwa) return null;
                     const estGain =
                       principal * (rwa.apy / 100) * (days / 365);
+                    const primaryLink =
+                      rwa.subscribeLinks?.[0] ?? {
+                        label: "去认购",
+                        url: rwa.sourceUrl,
+                      };
                     return (
-                      <div
+                      <a
                         key={`rwa-${sym}`}
-                        className="rounded-lg border border-slate-800/90 bg-slate-950/65 px-3 py-2 flex items-center justify-between tabular-nums"
+                        href={primaryLink.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="rounded-lg border border-slate-800/90 bg-slate-950/65 px-3 py-2 flex items-center justify-between tabular-nums hover:border-cyan-500/45 transition-colors group"
                       >
                         <div>
-                          <div className="text-xs font-bold text-cyan-300">
-                            {rwa.symbol}{" "}
-                            <span className="text-[10px] font-normal text-slate-400">
-                              {rwa.issuer.split(" ")[0]}
+                          <div className="flex items-center gap-1.5">
+                            <span className="text-xs font-bold text-cyan-300">
+                              {rwa.symbol}
                             </span>
+                            <RatingBadge rating={getRwaRating(rwa)} size="xs" />
                           </div>
-                          <div className="text-[10px] text-slate-400">
+                          <div className="text-[10px] text-slate-400 mt-0.5">
                             实时 APY {rwa.apy.toFixed(2)}%
                           </div>
                         </div>
@@ -401,11 +429,12 @@ export function YieldCalculator({
                           <div className="text-xs font-bold text-emerald-300">
                             +{formatTokenAmount(estGain)} USD
                           </div>
-                          <div className="text-[10px] text-slate-500">
-                            {days}天预估
+                          <div className="text-[10px] text-cyan-300/80 inline-flex items-center gap-0.5 group-hover:text-cyan-200">
+                            {primaryLink.label}
+                            <ExternalLink className="h-2.5 w-2.5" />
                           </div>
                         </div>
-                      </div>
+                      </a>
                     );
                   })}
                 </div>

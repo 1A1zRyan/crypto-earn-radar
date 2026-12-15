@@ -11,6 +11,8 @@ import {
   TrendingUp,
 } from "lucide-react";
 import { RwaYieldItem, TradFiApiResponse, TradFiEtfItem } from "@/lib/tradfi";
+import { getEtfRating, getRwaRating } from "@/lib/ratings";
+import { RatingBadge } from "@/components/RatingBadge";
 
 interface TradFiCashSectionProps {
   tradfi: TradFiApiResponse | null;
@@ -116,18 +118,19 @@ export function TradFiCashSection({
           <thead>
             <tr className="border-b border-slate-800/70 bg-slate-950/45 text-[11px] uppercase tracking-wider text-slate-400">
               <th className="py-2.5 pl-5 pr-3 font-medium">标的 / 发行方</th>
+              <th className="py-2.5 px-3 font-medium">评级</th>
               <th className="py-2.5 px-3 font-medium">购买 / 参与渠道</th>
               <th className="py-2.5 px-3 font-medium text-right">实时年化</th>
               <th className="py-2.5 px-3 font-medium text-right">较 USDT 活期</th>
               <th className="py-2.5 px-3 font-medium text-right">现货价 / TVL</th>
-              <th className="py-2.5 pl-3 pr-5 font-medium text-right">详情</th>
+              <th className="py-2.5 pl-3 pr-5 font-medium text-right">直达认购</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-800/60 text-sm">
             {items.length === 0 ? (
               <tr>
                 <td
-                  colSpan={6}
+                  colSpan={7}
                   className="py-6 text-center text-xs text-slate-400"
                 >
                   正在加载实时年化...
@@ -139,6 +142,7 @@ export function TradFiCashSection({
                   bestCryptoUsdtApr !== null
                     ? item.apy - bestCryptoUsdtApr
                     : null;
+                const rating = getRwaRating(item);
 
                 return (
                   <tr
@@ -174,6 +178,10 @@ export function TradFiCashSection({
                           </p>
                         </div>
                       </div>
+                    </td>
+
+                    <td className="py-3.5 px-3 whitespace-nowrap">
+                      <RatingBadge rating={rating} showRiskLabel size="xs" />
                     </td>
 
                     <td className="py-3.5 px-3">
@@ -236,15 +244,23 @@ export function TradFiCashSection({
                     </td>
 
                     <td className="py-3.5 pl-3 pr-5 text-right whitespace-nowrap">
-                      <a
-                        href={item.sourceUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1 rounded-lg border border-slate-700/80 bg-slate-800/70 px-2.5 py-1 text-xs text-slate-200 hover:border-cyan-500/50 hover:text-cyan-300 transition-colors"
-                      >
-                        官网
-                        <ExternalLink className="h-3 w-3" />
-                      </a>
+                      <div className="inline-flex flex-wrap justify-end gap-1.5">
+                        {(item.subscribeLinks?.length
+                          ? item.subscribeLinks
+                          : [{ label: "去认购", url: item.sourceUrl }]
+                        ).map((link) => (
+                          <a
+                            key={link.url}
+                            href={link.url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1 rounded-lg border border-cyan-500/35 bg-cyan-500/10 px-2.5 py-1 text-xs font-medium text-cyan-200 hover:bg-cyan-500/20 hover:text-white transition-colors"
+                          >
+                            {link.label}
+                            <ExternalLink className="h-3 w-3" />
+                          </a>
+                        ))}
+                      </div>
                     </td>
                   </tr>
                 );
@@ -450,21 +466,20 @@ export function TradFiCashSection({
               <thead>
                 <tr className="border-b border-slate-800/70 bg-slate-950/45 text-[11px] uppercase tracking-wider text-slate-400">
                   <th className="py-2.5 pl-5 pr-3 font-medium">ETF 标的 / 底层说明</th>
+                  <th className="py-2.5 px-3 font-medium">评级</th>
                   <th className="py-2.5 px-3 font-medium text-right">最新市价</th>
                   <th className="py-2.5 px-3 font-medium text-right">近 1 年回报</th>
                   <th className="py-2.5 px-3 font-medium text-right">近 12 月派息率</th>
                   <th className="py-2.5 px-3 font-medium text-right">较 USDT 活期</th>
-                  <th className="py-2.5 px-3 font-medium text-right">费率 / 规模</th>
-                  <th className="py-2.5 pl-3 pr-5 font-medium text-right hidden md:table-cell">
-                    派息方式
-                  </th>
+                  <th className="py-2.5 px-3 font-medium text-right hidden lg:table-cell">费率 / 规模</th>
+                  <th className="py-2.5 pl-3 pr-5 font-medium text-right">直达认购</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-800/60 text-sm">
                 {etfs.length === 0 ? (
                   <tr>
                     <td
-                      colSpan={7}
+                      colSpan={8}
                       className="py-6 text-center text-xs text-slate-400"
                     >
                       正在加载美债 ETF 实时行情...
@@ -476,6 +491,7 @@ export function TradFiCashSection({
                       bestCryptoUsdtApr !== null
                         ? etf.return1Y - bestCryptoUsdtApr
                         : null;
+                    const rating = getEtfRating(etf);
 
                     return (
                       <tr
@@ -489,7 +505,7 @@ export function TradFiCashSection({
                             </span>
                             <div className="min-w-0">
                               <div className="flex flex-wrap items-center gap-1.5">
-                                <span className="font-semibold text-white text-xs sm:text-sm truncate max-w-[240px]">
+                                <span className="font-semibold text-white text-xs sm:text-sm truncate max-w-[220px]">
                                   {etf.name}
                                 </span>
                                 <span
@@ -501,10 +517,14 @@ export function TradFiCashSection({
                                 </span>
                               </div>
                               <p className="text-[11px] text-slate-400 mt-0.5 truncate max-w-md">
-                                {etf.cnSummary}
+                                {etf.cnSummary} · {etf.payoutFrequency}
                               </p>
                             </div>
                           </div>
+                        </td>
+
+                        <td className="py-3.5 px-3 whitespace-nowrap">
+                          <RatingBadge rating={rating} showRiskLabel size="xs" />
                         </td>
 
                         <td className="py-3.5 px-3 text-right tabular-nums whitespace-nowrap">
@@ -563,7 +583,7 @@ export function TradFiCashSection({
                           )}
                         </td>
 
-                        <td className="py-3.5 px-3 text-right tabular-nums whitespace-nowrap">
+                        <td className="py-3.5 px-3 text-right tabular-nums whitespace-nowrap hidden lg:table-cell">
                           <div className="text-xs font-medium text-slate-200">
                             {etf.expenseRatio}
                           </div>
@@ -572,8 +592,17 @@ export function TradFiCashSection({
                           </div>
                         </td>
 
-                        <td className="py-3.5 pl-3 pr-5 text-right text-xs text-slate-300 whitespace-nowrap hidden md:table-cell">
-                          {etf.payoutFrequency}
+                        <td className="py-3.5 pl-3 pr-5 text-right whitespace-nowrap">
+                          <a
+                            href={etf.sourceUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            title={`在币安「理财 → 传统金融 → 精选 ETF」中搜索 ${etf.symbol} 认购`}
+                            className="inline-flex items-center gap-1 rounded-lg border border-amber-500/35 bg-amber-500/10 px-2.5 py-1 text-xs font-medium text-amber-200 hover:bg-amber-500/20 hover:text-white transition-colors"
+                          >
+                            币安购买
+                            <ExternalLink className="h-3 w-3" />
+                          </a>
                         </td>
                       </tr>
                     );

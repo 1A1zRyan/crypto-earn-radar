@@ -14,6 +14,8 @@ import {
   HistoryPoint,
 } from "@/lib/types";
 import { ExchangeBadge } from "@/components/ExchangeBadge";
+import { RatingBadge } from "@/components/RatingBadge";
+import { getEarnProductRating } from "@/lib/ratings";
 
 interface AssetDetailDrawerProps {
   asset: string | null;
@@ -275,8 +277,13 @@ export function AssetDetailDrawer({
               >
                 <div className="flex items-start justify-between gap-3">
                   <div className="space-y-1">
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
                       <ExchangeBadge exchange={p.exchange} />
+                      <RatingBadge
+                        rating={getEarnProductRating(p)}
+                        showRiskLabel
+                        size="xs"
+                      />
                       <span className="text-xs font-medium text-slate-200">
                         {p.categoryLabel}
                       </span>
@@ -331,9 +338,9 @@ export function AssetDetailDrawer({
                     href={p.sourceUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1 font-medium text-cyan-400 hover:text-cyan-300"
+                    className="inline-flex items-center gap-1 rounded-lg border border-emerald-500/35 bg-emerald-500/10 px-2.5 py-1 font-medium text-emerald-300 hover:bg-emerald-500/20 hover:text-white transition-colors"
                   >
-                    前往交易所
+                    前往认购
                     <ExternalLink className="h-3 w-3" />
                   </a>
                 </div>

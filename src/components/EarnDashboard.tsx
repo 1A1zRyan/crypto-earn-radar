@@ -27,7 +27,15 @@ import {
   STABLECOINS,
 } from "@/lib/types";
 import { TradFiApiResponse } from "@/lib/tradfi";
+import {
+  EXCHANGE_RATINGS,
+  getEarnProductRating,
+  getEtfRating,
+  getRwaRating,
+  RATING_LEGEND,
+} from "@/lib/ratings";
 import { ExchangeBadge } from "@/components/ExchangeBadge";
+import { RatingBadge } from "@/components/RatingBadge";
 import { ComparisonMatrix } from "@/components/ComparisonMatrix";
 import { TradFiCashSection } from "@/components/TradFiCashSection";
 import { YieldCalculator } from "@/components/YieldCalculator";
@@ -70,8 +78,9 @@ export function EarnDashboard({
   const [sortDir, setSortDir] = useState<"desc" | "asc">("desc");
   const [visibleCount, setVisibleCount] = useState(40);
 
-  // Detail drawer
+  // Detail drawer & rating legend
   const [selectedAsset, setSelectedAsset] = useState<string | null>(null);
+  const [showRatingLegend, setShowRatingLegend] = useState(false);
 
   const fetchData = useCallback(async (force = false) => {
     setRefreshing(true);
@@ -187,6 +196,10 @@ export function EarnDashboard({
             symbol: bestTreasuryRwa.symbol,
             badge: bestTreasuryRwa.issuer,
             label: bestTreasuryRwa.spotVenues[0] || "美债 RWA",
+            rating: getRwaRating(bestTreasuryRwa),
+            url:
+              bestTreasuryRwa.subscribeLinks?.[0]?.url ||
+              bestTreasuryRwa.sourceUrl,
           }
         : bestEtf
         ? {
@@ -194,6 +207,8 @@ export function EarnDashboard({
             symbol: bestEtf.symbol,
             badge: "Binance 精选 ETF",
             label: bestEtf.category,
+            rating: getEtfRating(bestEtf),
+            url: bestEtf.sourceUrl,
           }
         : null,
     };
@@ -394,10 +409,23 @@ export function EarnDashboard({
                   <XCircle className="h-3.5 w-3.5 text-rose-400" />
                 )}
                 <span className="font-medium text-slate-200">{ex.name}</span>
+                <RatingBadge rating={EXCHANGE_RATINGS[ex.exchange]} size="xs" />
                 <span className="text-slate-400">{ex.count}项</span>
                 <span className="text-[10px] text-slate-500">{ex.latencyMs}ms</span>
               </div>
             ))}
+            <button
+              type="button"
+              onClick={() => setShowRatingLegend((v) => !v)}
+              className="inline-flex items-center gap-1 rounded-lg border border-slate-700/80 bg-slate-900/80 px-2.5 py-1 text-[11px] text-slate-300 hover:border-cyan-500/40 hover:text-cyan-300 transition-colors cursor-pointer"
+            >
+              评级说明
+              {showRatingLegend ? (
+                <ChevronUp className="h-3 w-3" />
+              ) : (
+                <ChevronDown className="h-3 w-3" />
+              )}
+            </button>
           </div>
 
           <div className="flex items-center gap-3 text-slate-400 tabular-nums">
@@ -409,6 +437,29 @@ export function EarnDashboard({
             <span>更新于 {formattedUpdatedAt}</span>
           </div>
         </section>
+
+        {showRatingLegend && (
+          <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 rounded-2xl border border-slate-800/80 bg-slate-900/55 p-4 text-xs">
+            {RATING_LEGEND.map((item) => (
+              <div
+                key={item.grade}
+                className="rounded-xl border border-slate-800/80 bg-slate-950/50 p-3 space-y-1.5"
+              >
+                <div className="flex items-center gap-2">
+                  <span
+                    className={`inline-flex items-center rounded-md border px-2 py-0.5 text-[11px] font-semibold ${item.toneClass}`}
+                  >
+                    {item.grade}
+                  </span>
+                  <span className="font-medium text-slate-200">{item.risk}</span>
+                </div>
+                <p className="text-[11px] text-slate-400 leading-relaxed">
+                  {item.desc}
+                </p>
+              </div>
+            ))}
+          </section>
+        )}
 
         {error && (
           <div className="rounded-xl border border-rose-500/35 bg-rose-500/10 px-4 py-3 text-sm text-rose-200">
@@ -452,10 +503,23 @@ export function EarnDashboard({
                       </span>
                     </div>
                     <div className="mt-3 flex items-center justify-between gap-2">
-                      <ExchangeBadge exchange={prod.exchange} size="sm" />
-                      <span className="text-[11px] text-slate-300 truncate">
-                        {prod.categoryLabel}
-                      </span>
+                      <div className="flex items-center gap-1.5">
+                        <ExchangeBadge exchange={prod.exchange} size="sm" />
+                        <RatingBadge
+                          rating={getEarnProductRating(prod)}
+                          size="xs"
+                        />
+                      </div>
+                      <a
+                        href={prod.sourceUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        onClick={(e) => e.stopPropagation()}
+                        className="inline-flex items-center gap-1 text-[11px] font-medium text-emerald-300 hover:text-emerald-200"
+                      >
+                        去认购
+                        <ExternalLink className="h-3 w-3" />
+                      </a>
                     </div>
                   </>
                 ) : (
@@ -482,12 +546,24 @@ export function EarnDashboard({
                   </span>
                 </div>
                 <div className="mt-3 flex items-center justify-between gap-2">
-                  <span className="inline-flex items-center rounded-md border border-amber-500/35 bg-amber-500/15 px-2 py-0.5 text-[11px] font-medium text-amber-300">
-                    {highlights.treasuryCard.badge}
-                  </span>
-                  <span className="text-[11px] text-slate-300 truncate">
-                    {highlights.treasuryCard.label}
-                  </span>
+                  <div className="flex items-center gap-1.5 min-w-0">
+                    <span className="inline-flex items-center rounded-md border border-amber-500/35 bg-amber-500/15 px-2 py-0.5 text-[11px] font-medium text-amber-300 truncate">
+                      {highlights.treasuryCard.badge}
+                    </span>
+                    <RatingBadge
+                      rating={highlights.treasuryCard.rating}
+                      size="xs"
+                    />
+                  </div>
+                  <a
+                    href={highlights.treasuryCard.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 text-[11px] font-medium text-amber-300 hover:text-amber-200 shrink-0"
+                  >
+                    去认购
+                    <ExternalLink className="h-3 w-3" />
+                  </a>
                 </div>
               </>
             ) : (
@@ -529,10 +605,23 @@ export function EarnDashboard({
                       </span>
                     </div>
                     <div className="mt-3 flex items-center justify-between gap-2">
-                      <ExchangeBadge exchange={prod.exchange} size="sm" />
-                      <span className="text-[11px] text-slate-300 truncate">
-                        {prod.categoryLabel}
-                      </span>
+                      <div className="flex items-center gap-1.5">
+                        <ExchangeBadge exchange={prod.exchange} size="sm" />
+                        <RatingBadge
+                          rating={getEarnProductRating(prod)}
+                          size="xs"
+                        />
+                      </div>
+                      <a
+                        href={prod.sourceUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        onClick={(e) => e.stopPropagation()}
+                        className="inline-flex items-center gap-1 text-[11px] font-medium text-emerald-300 hover:text-emerald-200"
+                      >
+                        去认购
+                        <ExternalLink className="h-3 w-3" />
+                      </a>
                     </div>
                   </>
                 ) : (
@@ -736,6 +825,7 @@ export function EarnDashboard({
                     </button>
                   </th>
                   <th className="py-3 px-3 font-medium">交易所</th>
+                  <th className="py-3 px-3 font-medium">评级</th>
                   <th className="py-3 px-3 font-medium">产品类型</th>
                   <th className="py-3 px-3 font-medium text-right">
                     <button
@@ -770,14 +860,14 @@ export function EarnDashboard({
                   <th className="py-3 px-3 font-medium hidden lg:table-cell">
                     备注 / 阶梯说明
                   </th>
-                  <th className="py-3 pl-3 pr-5 font-medium text-right">操作</th>
+                  <th className="py-3 pl-3 pr-5 font-medium text-right">认购</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-800/60 text-sm">
                 {loading ? (
                   Array.from({ length: 8 }).map((_, i) => (
                     <tr key={i}>
-                      <td colSpan={8} className="py-4 px-5">
+                      <td colSpan={9} className="py-4 px-5">
                         <div className="h-5 w-full animate-pulse rounded bg-slate-800/70" />
                       </td>
                     </tr>
@@ -785,7 +875,7 @@ export function EarnDashboard({
                 ) : filteredProducts.length === 0 ? (
                   <tr>
                     <td
-                      colSpan={8}
+                      colSpan={9}
                       className="py-12 text-center text-sm text-slate-400"
                     >
                       没有匹配条件的 Earn 产品，试试清空搜索词或放宽筛选条件。
@@ -816,6 +906,13 @@ export function EarnDashboard({
 
                       <td className="py-3.5 px-3 whitespace-nowrap">
                         <ExchangeBadge exchange={p.exchange} size="sm" />
+                      </td>
+
+                      <td className="py-3.5 px-3 whitespace-nowrap">
+                        <RatingBadge
+                          rating={getEarnProductRating(p)}
+                          size="xs"
+                        />
                       </td>
 
                       <td className="py-3.5 px-3 text-xs text-slate-300 whitespace-nowrap">
@@ -869,9 +966,9 @@ export function EarnDashboard({
                           href={p.sourceUrl}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1 rounded-lg border border-slate-700/80 bg-slate-800/70 px-2.5 py-1 text-xs text-slate-200 hover:border-emerald-500/50 hover:text-emerald-300 transition-colors"
+                          className="inline-flex items-center gap-1 rounded-lg border border-emerald-500/35 bg-emerald-500/10 px-2.5 py-1 text-xs font-medium text-emerald-300 hover:bg-emerald-500/20 hover:text-white transition-colors"
                         >
-                          直达
+                          去认购
                           <ExternalLink className="h-3 w-3" />
                         </a>
                       </td>

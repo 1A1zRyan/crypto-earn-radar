@@ -179,7 +179,7 @@ async function fetchBinanceFlexible(): Promise<EarnProduct[]> {
         : undefined,
       status: isAvailable ? "available" : "sold_out",
       categoryLabel: "Simple Earn 活期",
-      sourceUrl: `${EXCHANGE_META.binance.earnUrl}?asset=${encodeURIComponent(asset)}`,
+      sourceUrl: `https://www.binance.com/zh-CN/earn/simple-earn?asset=${encodeURIComponent(asset)}`,
       extraNote:
         tiers.length > 0
           ? `含小额阶梯加息，超额部分基础年化 ${baseApr.toFixed(2)}%`
@@ -223,7 +223,7 @@ async function fetchBinanceLocked(): Promise<EarnProduct[]> {
           : undefined,
         status: isAvailable ? "available" : "sold_out",
         categoryLabel: `Simple Earn 定期 ${duration}天`,
-        sourceUrl: `${EXCHANGE_META.binance.earnUrl}?asset=${encodeURIComponent(asset)}`,
+        sourceUrl: `https://www.binance.com/zh-CN/earn/simple-earn?asset=${encodeURIComponent(asset)}`,
       });
     }
   }

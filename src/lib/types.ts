@@ -106,7 +106,7 @@ export const EXCHANGE_META: Record<
     bgClass: "bg-[#2354E6]/20",
     textClass: "text-[#6B95FF]",
     borderClass: "border-[#2354E6]/40",
-    earnUrl: "https://www.gate.io/zh/simple-earn",
+    earnUrl: "https://www.gate.com/zh/simple-earn",
   },
 };
 

@@ -16,6 +16,11 @@ export interface TradFiEtfItem {
 
 export type RwaRouteType = "cex_yield_dollar" | "onchain_rwa";
 
+export interface SubscribeLink {
+  label: string;
+  url: string;
+}
+
 export interface RwaYieldItem {
   id: string;
   symbol: string;
@@ -31,6 +36,7 @@ export interface RwaYieldItem {
   accessNote: string; // KYC / Web3 / 24/7 note
   cnSummary: string;
   sourceUrl: string;
+  subscribeLinks: SubscribeLink[];
 }
 
 export interface TreasuryBenchmark {
@@ -111,6 +117,7 @@ interface LlamaPoolMeta {
   accessNote: string;
   cnSummary: string;
   sourceUrl: string;
+  subscribeLinks: SubscribeLink[];
 }
 
 // Route 2 & Route 3: Tokenized Treasury / Yield Dollars on CEX & On-Chain RWA (DefiLlama per-pool chart API)
@@ -128,6 +135,10 @@ const LLAMA_RWA_POOLS: LlamaPoolMeta[] = [
     accessNote: "交易所 USDT 7×24h 随买随卖 · 收益每日滚入币价",
     cnSummary: "短期美国国债与银行活期背书，净值随收益逐日递增（市价 > $1）",
     sourceUrl: "https://ondo.finance/usdy",
+    subscribeLinks: [
+      { label: "Bybit 购买", url: "https://www.bybit.com/en/trade/spot/USDY/USDT" },
+      { label: "Gate 购买", url: "https://www.gate.com/zh/trade/USDY_USDT" },
+    ],
   },
   {
     id: "ethena-susde",
@@ -141,7 +152,11 @@ const LLAMA_RWA_POOLS: LlamaPoolMeta[] = [
     spotVenues: ["Bybit 现货 USDe", "Gate.io / OKX", "链上质押"],
     accessNote: "非美债，收益来自现货+合约资金费率，熊市存在回落风险",
     cnSummary: "Delta 中性加密对冲生息美元，高收益但波动高于美债",
-    sourceUrl: "https://ethena.fi",
+    sourceUrl: "https://app.ethena.fi/earn",
+    subscribeLinks: [
+      { label: "Bybit 买 USDe", url: "https://www.bybit.com/en/trade/spot/USDE/USDT" },
+      { label: "Ethena 质押", url: "https://app.ethena.fi/earn" },
+    ],
   },
   {
     id: "blackrock-buidl",
@@ -156,6 +171,9 @@ const LLAMA_RWA_POOLS: LlamaPoolMeta[] = [
     accessNote: "机构/合格投资者白名单 · 100% 现金、美债与回购",
     cnSummary: "贝莱德官方链上美元货币市场基金，行业 RWA 利率风向标",
     sourceUrl: "https://securitize.io/blackrock/buidl",
+    subscribeLinks: [
+      { label: "Securitize 申购", url: "https://securitize.io/blackrock/buidl" },
+    ],
   },
   {
     id: "sky-susds",
@@ -169,7 +187,10 @@ const LLAMA_RWA_POOLS: LlamaPoolMeta[] = [
     spotVenues: ["OKX / Bybit Web3 钱包", "Ethereum / Arbitrum"],
     accessNote: "无 KYC · Web3 钱包直连、7×24h 随存随取",
     cnSummary: "底层混合美债 RWA 与加密超额抵押借贷，散户最易触达的链上美元储蓄",
-    sourceUrl: "https://app.sky.money",
+    sourceUrl: "https://app.sky.money/?widget=savings",
+    subscribeLinks: [
+      { label: "Sky 去存入", url: "https://app.sky.money/?widget=savings" },
+    ],
   },
   {
     id: "circle-usyc",
@@ -184,6 +205,9 @@ const LLAMA_RWA_POOLS: LlamaPoolMeta[] = [
     accessNote: "非美合格投资者 / 机构 KYC · T+0 赎回至 USDC",
     cnSummary: "Circle 旗下短期美债与隔夜逆回购货币基金代币，TVL 稳居前列",
     sourceUrl: "https://www.circle.com/usyc",
+    subscribeLinks: [
+      { label: "Circle 申购", url: "https://www.circle.com/usyc" },
+    ],
   },
   {
     id: "ondo-ousg",
@@ -198,6 +222,9 @@ const LLAMA_RWA_POOLS: LlamaPoolMeta[] = [
     accessNote: "合格买方 KYC · 底层直配贝莱德 BUIDL 等短期美债",
     cnSummary: "机构级链上短期美国国债基金，支持 24/7 即时铸造与赎回",
     sourceUrl: "https://ondo.finance/ousg",
+    subscribeLinks: [
+      { label: "Ondo 申购", url: "https://ondo.finance/ousg" },
+    ],
   },
 ];
 
@@ -420,6 +447,10 @@ async function fetchOkxUsdg(): Promise<RwaYieldItem | null> {
       accessNote: "无需锁仓或手动申购 · 持有 USDG 自动派息（地区合规为准）",
       cnSummary: "Paxos 在新加坡 MAS 框架下发行，1:1 美元稳定币、底层以短期美债背书",
       sourceUrl: "https://www.okx.com/usdg",
+      subscribeLinks: [
+        { label: "OKX 生息", url: "https://www.okx.com/usdg" },
+        { label: "OKX 买 USDG", url: "https://www.okx.com/zh-hans/trade-spot/usdg-usdt" },
+      ],
     };
   } catch {
     return null;
@@ -498,6 +529,7 @@ async function fetchLlamaRwaPool(
     accessNote: meta.accessNote,
     cnSummary: meta.cnSummary,
     sourceUrl: meta.sourceUrl,
+    subscribeLinks: meta.subscribeLinks,
   };
 }
 

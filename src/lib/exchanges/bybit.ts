@@ -177,7 +177,9 @@ export async function fetchBybitEarn(): Promise<EarnProduct[]> {
       maxAmount: item.maxStakeAmount || undefined,
       status: item.status === "Available" ? "available" : "sold_out",
       categoryLabel,
-      sourceUrl: EXCHANGE_META.bybit.earnUrl,
+      sourceUrl: isOnChain
+        ? "https://www.bybit.com/en/earn/on-chain-earn"
+        : "https://www.bybit.com/en/earn/easy-earn",
       extraNote: notes.length ? notes.join(" · ") : undefined,
     });
   }
