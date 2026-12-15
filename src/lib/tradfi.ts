@@ -14,6 +14,25 @@ export interface TradFiEtfItem {
   sourceUrl: string;
 }
 
+export type RwaRouteType = "cex_yield_dollar" | "onchain_rwa";
+
+export interface RwaYieldItem {
+  id: string;
+  symbol: string;
+  name: string;
+  issuer: string;
+  route: RwaRouteType;
+  riskTag: "美债背书" | "去中心化储蓄" | "合约对冲策略（非美债）";
+  isTreasuryBacked: boolean;
+  apy: number; // %
+  tvlUsd: number | null; // USD
+  spotPrice: number | null; // live CEX spot price if tradeable on CEX
+  spotVenues: string[]; // e.g. ["OKX", "Bybit", "Gate.io"]
+  accessNote: string; // KYC / Web3 / 24/7 note
+  cnSummary: string;
+  sourceUrl: string;
+}
+
 export interface TreasuryBenchmark {
   date: string;
   tbill1m: number | null;
@@ -26,6 +45,7 @@ export interface TradFiApiResponse {
   cached: boolean;
   benchmark: TreasuryBenchmark | null;
   etfs: TradFiEtfItem[];
+  rwaProducts: RwaYieldItem[];
 }
 
 interface EtfCatalogEntry {
@@ -34,7 +54,7 @@ interface EtfCatalogEntry {
   category: TradFiEtfItem["category"];
 }
 
-// Binance Wealth Management "现金管理" featured short-term US Treasury & cash ETFs
+// Route 1: Binance Wealth Management "现金管理" real US Treasury & short-duration ETFs
 const BINANCE_CASH_ETFS: EtfCatalogEntry[] = [
   {
     symbol: "SGOV",
@@ -75,6 +95,109 @@ const BINANCE_CASH_ETFS: EtfCatalogEntry[] = [
     symbol: "JPST",
     cnSummary: "摩根大通超短期收益主动 ETF，稳健现金增强策略",
     category: "超短投资级债",
+  },
+];
+
+interface LlamaPoolMeta {
+  id: string;
+  poolId: string;
+  symbol: string;
+  name: string;
+  issuer: string;
+  route: RwaRouteType;
+  riskTag: RwaYieldItem["riskTag"];
+  isTreasuryBacked: boolean;
+  spotVenues: string[];
+  accessNote: string;
+  cnSummary: string;
+  sourceUrl: string;
+}
+
+// Route 2 & Route 3: Tokenized Treasury / Yield Dollars on CEX & On-Chain RWA (DefiLlama per-pool chart API)
+const LLAMA_RWA_POOLS: LlamaPoolMeta[] = [
+  {
+    id: "ondo-usdy",
+    poolId: "ac61ee82-2fe4-4f9b-a9cd-7fb33f598859",
+    symbol: "USDY",
+    name: "Ondo US Dollar Yield",
+    issuer: "Ondo Finance",
+    route: "cex_yield_dollar",
+    riskTag: "美债背书",
+    isTreasuryBacked: true,
+    spotVenues: ["Bybit 现货", "Gate.io 现货", "链上"],
+    accessNote: "交易所 USDT 7×24h 随买随卖 · 收益每日滚入币价",
+    cnSummary: "短期美国国债与银行活期背书，净值随收益逐日递增（市价 > $1）",
+    sourceUrl: "https://ondo.finance/usdy",
+  },
+  {
+    id: "ethena-susde",
+    poolId: "66985a81-9c51-46ca-9977-42b4fe7bc6df",
+    symbol: "sUSDe",
+    name: "Ethena Staked USDe",
+    issuer: "Ethena Labs",
+    route: "cex_yield_dollar",
+    riskTag: "合约对冲策略（非美债）",
+    isTreasuryBacked: false,
+    spotVenues: ["Bybit 现货 USDe", "Gate.io / OKX", "链上质押"],
+    accessNote: "非美债，收益来自现货+合约资金费率，熊市存在回落风险",
+    cnSummary: "Delta 中性加密对冲生息美元，高收益但波动高于美债",
+    sourceUrl: "https://ethena.fi",
+  },
+  {
+    id: "blackrock-buidl",
+    poolId: "b663ca59-c7e6-4435-ae4a-28d339ce6a15",
+    symbol: "BUIDL",
+    name: "BlackRock USD Institutional Fund",
+    issuer: "BlackRock / Securitize",
+    route: "onchain_rwa",
+    riskTag: "美债背书",
+    isTreasuryBacked: true,
+    spotVenues: ["Ethereum / Solana / BSC"],
+    accessNote: "机构/合格投资者白名单 · 100% 现金、美债与回购",
+    cnSummary: "贝莱德官方链上美元货币市场基金，行业 RWA 利率风向标",
+    sourceUrl: "https://securitize.io/blackrock/buidl",
+  },
+  {
+    id: "sky-susds",
+    poolId: "d8c4eff5-c8a9-46fc-a888-057c4c668e72",
+    symbol: "sUSDS",
+    name: "Sky Savings Rate (原 MakerDAO)",
+    issuer: "Sky Protocol",
+    route: "onchain_rwa",
+    riskTag: "去中心化储蓄",
+    isTreasuryBacked: true,
+    spotVenues: ["OKX / Bybit Web3 钱包", "Ethereum / Arbitrum"],
+    accessNote: "无 KYC · Web3 钱包直连、7×24h 随存随取",
+    cnSummary: "底层混合美债 RWA 与加密超额抵押借贷，散户最易触达的链上美元储蓄",
+    sourceUrl: "https://app.sky.money",
+  },
+  {
+    id: "circle-usyc",
+    poolId: "7c0a89c7-70cf-460c-b62e-cb278bf97e8f",
+    symbol: "USYC",
+    name: "Circle US Yield Coin",
+    issuer: "Circle / Hashnote",
+    route: "onchain_rwa",
+    riskTag: "美债背书",
+    isTreasuryBacked: true,
+    spotVenues: ["BSC / Ethereum", "机构托管"],
+    accessNote: "非美合格投资者 / 机构 KYC · T+0 赎回至 USDC",
+    cnSummary: "Circle 旗下短期美债与隔夜逆回购货币基金代币，TVL 稳居前列",
+    sourceUrl: "https://www.circle.com/usyc",
+  },
+  {
+    id: "ondo-ousg",
+    poolId: "7436db9b-2872-46c8-81a2-da6baff902b7",
+    symbol: "OUSG",
+    name: "Ondo Short-Term US Gov Treasuries",
+    issuer: "Ondo Finance",
+    route: "onchain_rwa",
+    riskTag: "美债背书",
+    isTreasuryBacked: true,
+    spotVenues: ["Ethereum / XRPL"],
+    accessNote: "合格买方 KYC · 底层直配贝莱德 BUIDL 等短期美债",
+    cnSummary: "机构级链上短期美国国债基金，支持 24/7 即时铸造与赎回",
+    sourceUrl: "https://ondo.finance/ousg",
   },
 ];
 
@@ -154,7 +277,11 @@ async function fetchSingleEtf(
     nodes?: Array<{ data?: unknown[] }>;
   };
   const nodes = raw.nodes ?? [];
-  if (nodes.length < 3 || !Array.isArray(nodes[1]?.data) || !Array.isArray(nodes[2]?.data)) {
+  if (
+    nodes.length < 3 ||
+    !Array.isArray(nodes[1]?.data) ||
+    !Array.isArray(nodes[2]?.data)
+  ) {
     return null;
   }
 
@@ -237,11 +364,154 @@ async function fetchTreasuryBenchmark(): Promise<TreasuryBenchmark | null> {
   }
 }
 
+async function fetchOkxUsdg(): Promise<RwaYieldItem | null> {
+  try {
+    const [pageRes, tickerRes] = await Promise.all([
+      fetch("https://www.okx.com/usdg", {
+        headers: {
+          "User-Agent": HEADERS["User-Agent"],
+          Accept: "text/html,application/xhtml+xml",
+        },
+        signal: AbortSignal.timeout(8_000),
+        cache: "no-store",
+      }),
+      fetch("https://www.okx.com/api/v5/market/ticker?instId=USDG-USDT", {
+        headers: HEADERS,
+        signal: AbortSignal.timeout(8_000),
+        cache: "no-store",
+      }).catch(() => null),
+    ]);
+
+    let apy: number | null = null;
+    if (pageRes.ok) {
+      const html = await pageRes.text();
+      const m = html.match(/Earn up to\s*([\d.]+)%\s*APY\s*on\s*USDG/i);
+      if (m) {
+        const parsed = Number.parseFloat(m[1]);
+        if (Number.isFinite(parsed) && parsed > 0) {
+          apy = Number(parsed.toFixed(2));
+        }
+      }
+    }
+
+    let spotPrice: number | null = null;
+    if (tickerRes && tickerRes.ok) {
+      const tJson = (await tickerRes.json()) as {
+        data?: Array<{ last?: string }>;
+      };
+      const p = Number.parseFloat(tJson.data?.[0]?.last ?? "");
+      if (Number.isFinite(p) && p > 0) spotPrice = Number(p.toFixed(4));
+    }
+
+    if (apy === null) return null;
+
+    return {
+      id: "okx-usdg",
+      symbol: "USDG",
+      name: "Global Dollar (OKX 持仓生息)",
+      issuer: "Paxos (MAS 合规)",
+      route: "cex_yield_dollar",
+      riskTag: "美债背书",
+      isTreasuryBacked: true,
+      apy,
+      tvlUsd: null,
+      spotPrice,
+      spotVenues: ["OKX 持仓生息", "Bybit / Gate.io 现货"],
+      accessNote: "无需锁仓或手动申购 · 持有 USDG 自动派息（地区合规为准）",
+      cnSummary: "Paxos 在新加坡 MAS 框架下发行，1:1 美元稳定币、底层以短期美债背书",
+      sourceUrl: "https://www.okx.com/usdg",
+    };
+  } catch {
+    return null;
+  }
+}
+
+async function fetchCexSpotPrices(): Promise<Map<string, number>> {
+  const prices = new Map<string, number>();
+  const [bybitUsdy, bybitUsde, gateUsdy] = await Promise.allSettled([
+    fetch("https://api.bybit.com/v5/market/tickers?category=spot&symbol=USDYUSDT", {
+      headers: HEADERS,
+      signal: AbortSignal.timeout(6_000),
+      cache: "no-store",
+    }).then((r) => (r.ok ? r.json() : null)),
+    fetch("https://api.bybit.com/v5/market/tickers?category=spot&symbol=USDEUSDT", {
+      headers: HEADERS,
+      signal: AbortSignal.timeout(6_000),
+      cache: "no-store",
+    }).then((r) => (r.ok ? r.json() : null)),
+    fetch("https://api.gateio.ws/api/v4/spot/tickers?currency_pair=USDY_USDT", {
+      headers: HEADERS,
+      signal: AbortSignal.timeout(6_000),
+      cache: "no-store",
+    }).then((r) => (r.ok ? r.json() : null)),
+  ]);
+
+  if (bybitUsdy.status === "fulfilled" && bybitUsdy.value?.result?.list?.[0]?.lastPrice) {
+    const p = Number.parseFloat(bybitUsdy.value.result.list[0].lastPrice);
+    if (Number.isFinite(p)) prices.set("USDY", Number(p.toFixed(4)));
+  } else if (gateUsdy.status === "fulfilled" && Array.isArray(gateUsdy.value) && gateUsdy.value[0]?.last) {
+    const p = Number.parseFloat(gateUsdy.value[0].last);
+    if (Number.isFinite(p)) prices.set("USDY", Number(p.toFixed(4)));
+  }
+
+  if (bybitUsde.status === "fulfilled" && bybitUsde.value?.result?.list?.[0]?.lastPrice) {
+    const p = Number.parseFloat(bybitUsde.value.result.list[0].lastPrice);
+    if (Number.isFinite(p)) prices.set("sUSDe", Number(p.toFixed(4)));
+  }
+
+  return prices;
+}
+
+async function fetchLlamaRwaPool(
+  meta: LlamaPoolMeta,
+  spotPrices: Map<string, number>
+): Promise<RwaYieldItem | null> {
+  const res = await fetch(`https://yields.llama.fi/chart/${meta.poolId}`, {
+    headers: HEADERS,
+    signal: AbortSignal.timeout(8_000),
+    cache: "no-store",
+  });
+  if (!res.ok) return null;
+  const json = (await res.json()) as {
+    data?: Array<{ apy?: number; tvlUsd?: number }>;
+  };
+  const latest = json.data?.[json.data.length - 1];
+  if (!latest || typeof latest.apy !== "number" || !Number.isFinite(latest.apy)) {
+    return null;
+  }
+
+  return {
+    id: meta.id,
+    symbol: meta.symbol,
+    name: meta.name,
+    issuer: meta.issuer,
+    route: meta.route,
+    riskTag: meta.riskTag,
+    isTreasuryBacked: meta.isTreasuryBacked,
+    apy: Number(latest.apy.toFixed(2)),
+    tvlUsd:
+      typeof latest.tvlUsd === "number" && Number.isFinite(latest.tvlUsd)
+        ? latest.tvlUsd
+        : null,
+    spotPrice: spotPrices.get(meta.symbol) ?? null,
+    spotVenues: meta.spotVenues,
+    accessNote: meta.accessNote,
+    cnSummary: meta.cnSummary,
+    sourceUrl: meta.sourceUrl,
+  };
+}
+
 async function fetchFreshTradFi(): Promise<Omit<TradFiApiResponse, "cached">> {
-  const [benchmark, etfResults] = await Promise.all([
+  const [benchmark, etfResults, okxUsdg, spotPrices] = await Promise.all([
     fetchTreasuryBenchmark(),
     Promise.allSettled(BINANCE_CASH_ETFS.map((e) => fetchSingleEtf(e))),
+    fetchOkxUsdg(),
+    fetchCexSpotPrices(),
   ]);
+
+  const llamaResults = await Promise.allSettled(
+    LLAMA_RWA_POOLS.map((meta) => fetchLlamaRwaPool(meta, spotPrices))
+  );
 
   const etfs: TradFiEtfItem[] = [];
   for (const r of etfResults) {
@@ -249,13 +519,22 @@ async function fetchFreshTradFi(): Promise<Omit<TradFiApiResponse, "cached">> {
       etfs.push(r.value);
     }
   }
-
   etfs.sort((a, b) => b.return1Y - a.return1Y);
+
+  const rwaProducts: RwaYieldItem[] = [];
+  if (okxUsdg) rwaProducts.push(okxUsdg);
+  for (const r of llamaResults) {
+    if (r.status === "fulfilled" && r.value) {
+      rwaProducts.push(r.value);
+    }
+  }
+  rwaProducts.sort((a, b) => b.apy - a.apy);
 
   return {
     updatedAt: new Date().toISOString(),
     benchmark,
     etfs,
+    rwaProducts,
   };
 }
 

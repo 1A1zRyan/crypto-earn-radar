@@ -1,12 +1,13 @@
 "use client";
 
-import { useMemo } from "react";
-import { ArrowUpRight, Crown, Layers } from "lucide-react";
+import { useMemo, useState } from "react";
+import { ArrowUpRight, ChevronDown, ChevronUp, Crown, Layers } from "lucide-react";
 import {
+  CORE_MATRIX_ASSETS,
   EarnProduct,
   ExchangeId,
   EXCHANGE_META,
-  MATRIX_ASSETS,
+  EXTRA_MATRIX_ASSETS,
 } from "@/lib/types";
 
 const EXCHANGES: ExchangeId[] = ["binance", "okx", "bybit", "gate"];
@@ -24,6 +25,16 @@ export function ComparisonMatrix({
   flexibleOnly,
   onSelectAsset,
 }: ComparisonMatrixProps) {
+  const [showExtraAssets, setShowExtraAssets] = useState(false);
+
+  const visibleAssets = useMemo(
+    () =>
+      showExtraAssets
+        ? [...CORE_MATRIX_ASSETS, ...EXTRA_MATRIX_ASSETS]
+        : CORE_MATRIX_ASSETS,
+    [showExtraAssets]
+  );
+
   const rows = useMemo(() => {
     const filtered = products.filter((p) => {
       if (p.status !== "available") return false;
@@ -31,7 +42,7 @@ export function ComparisonMatrix({
       return true;
     });
 
-    return MATRIX_ASSETS.map((asset) => {
+    return visibleAssets.map((asset) => {
       const cells: Record<ExchangeId, EarnProduct | null> = {
         binance: null,
         okx: null,
@@ -75,7 +86,7 @@ export function ComparisonMatrix({
 
       return { asset, cells, bestExchange, bestRate, spread };
     });
-  }, [products, rateMode, flexibleOnly]);
+  }, [products, rateMode, flexibleOnly, visibleAssets]);
 
   return (
     <section className="rounded-2xl border border-slate-800/90 bg-slate-900/55 backdrop-blur-md overflow-hidden">
@@ -88,7 +99,7 @@ export function ComparisonMatrix({
             </span>
           </h2>
           <p className="text-xs text-slate-400 mt-0.5">
-            点击任意币种查看全所产品明细与 OKX 48 小时历史利率曲线
+            默认聚焦稳定币、BTC 与 ETH；悬停可看阶梯限额，点击任意行查看 48 小时历史利率曲线
           </p>
         </div>
         <span className="text-xs text-slate-400">
@@ -149,7 +160,6 @@ export function ComparisonMatrix({
                     rateMode === "base" ? prod.baseApr : prod.apr;
                   const altRate =
                     rateMode === "base" ? prod.apr : prod.baseApr;
-
                   const tierTooltip = prod.tiers?.length
                     ? prod.tiers
                         .map((t) => `${t.label}: ${t.apr.toFixed(2)}%`)
@@ -217,6 +227,27 @@ export function ComparisonMatrix({
             ))}
           </tbody>
         </table>
+      </div>
+
+      {/* Collapsible bar for non-core altcoins */}
+      <div className="border-t border-slate-800/70 bg-slate-950/35 px-5 py-2.5 flex items-center justify-center">
+        <button
+          type="button"
+          onClick={() => setShowExtraAssets((v) => !v)}
+          className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1 text-xs font-medium text-slate-400 hover:bg-slate-800/80 hover:text-slate-200 transition-colors cursor-pointer"
+        >
+          {showExtraAssets ? (
+            <>
+              <ChevronUp className="h-3.5 w-3.5" />
+              收起其他币种（仅看稳定币 / BTC / ETH）
+            </>
+          ) : (
+            <>
+              <ChevronDown className="h-3.5 w-3.5" />
+              展开其他 {EXTRA_MATRIX_ASSETS.length} 个币种（SOL / BNB / XRP / DOGE 等）
+            </>
+          )}
+        </button>
       </div>
     </section>
   );

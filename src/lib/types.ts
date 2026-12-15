@@ -150,11 +150,9 @@ export const MAJOR_COINS = new Set([
   "AAVE",
 ]);
 
-export const MATRIX_ASSETS = [
-  "USDT",
-  "USDC",
-  "BTC",
-  "ETH",
+export const CORE_MATRIX_ASSETS = ["USDT", "USDC", "BTC", "ETH"];
+
+export const EXTRA_MATRIX_ASSETS = [
   "SOL",
   "BNB",
   "XRP",
@@ -164,3 +162,10 @@ export const MATRIX_ASSETS = [
   "SUI",
   "ADA",
 ];
+
+export const MATRIX_ASSETS = [...CORE_MATRIX_ASSETS, ...EXTRA_MATRIX_ASSETS];
+
+export function isCoreAsset(asset: string): boolean {
+  const upper = asset.toUpperCase();
+  return STABLECOINS.has(upper) || upper === "BTC" || upper === "ETH";
+}

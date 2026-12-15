@@ -3,23 +3,26 @@
 import { useMemo, useState } from "react";
 import { Calculator, ChevronDown, ChevronUp, Landmark, Sparkles } from "lucide-react";
 import { EarnProduct, ExchangeId } from "@/lib/types";
-import { TradFiEtfItem } from "@/lib/tradfi";
+import { RwaYieldItem, TradFiEtfItem } from "@/lib/tradfi";
 import { simulateProductYield } from "@/lib/calculator";
 import { ExchangeBadge } from "@/components/ExchangeBadge";
 
-const QUICK_ASSETS = ["USDT", "USDC", "BTC", "ETH", "SOL", "BNB"];
+const QUICK_ASSETS = ["USDT", "USDC", "BTC", "ETH"];
 const QUICK_DAYS = [7, 30, 90, 365];
 const REFERENCE_ETFS = ["SGOV", "BIL", "BOXX"];
+const REFERENCE_RWAS = ["USDG", "USDY", "sUSDS"];
 
 interface YieldCalculatorProps {
   products: EarnProduct[];
   tradfiEtfs?: TradFiEtfItem[];
+  rwaProducts?: RwaYieldItem[];
   onSelectAsset: (asset: string) => void;
 }
 
 export function YieldCalculator({
   products,
   tradfiEtfs = [],
+  rwaProducts = [],
   onSelectAsset,
 }: YieldCalculatorProps) {
   const [asset, setAsset] = useState("USDT");
@@ -326,21 +329,21 @@ export function YieldCalculator({
             );
           })}
 
-          {/* Reference US T-Bill ETFs when simulating USD stablecoins */}
+          {/* Reference US T-Bill ETFs & RWA Yield Dollars when simulating USD stablecoins */}
           {(asset.trim().toUpperCase() === "USDT" ||
             asset.trim().toUpperCase() === "USDC") &&
-            tradfiEtfs.length > 0 && (
+            (tradfiEtfs.length > 0 || rwaProducts.length > 0) && (
               <div className="mt-4 rounded-xl border border-amber-500/30 bg-amber-500/[0.05] p-3.5 space-y-2.5">
                 <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                   <span className="inline-flex items-center gap-1.5 font-semibold text-amber-300">
                     <Landmark className="h-3.5 w-3.5" />
-                    同额美元参考：币安 TradFi 短期美债 ETF（按近 1 年回报估算）
+                    同额美元参考：美债 ETF & 生息美元 / 链上 RWA
                   </span>
                   <span className="text-[11px] text-slate-400">
                     无小额加息上限，大额资金收益稳定
                   </span>
                 </div>
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
                   {REFERENCE_ETFS.map((sym) => {
                     const etf = tradfiEtfs.find((e) => e.symbol === sym);
                     if (!etf) return null;
@@ -348,15 +351,50 @@ export function YieldCalculator({
                       principal * (etf.return1Y / 100) * (days / 365);
                     return (
                       <div
-                        key={sym}
+                        key={`etf-${sym}`}
                         className="rounded-lg border border-slate-800/90 bg-slate-950/65 px-3 py-2 flex items-center justify-between tabular-nums"
                       >
                         <div>
                           <div className="text-xs font-bold text-amber-300">
-                            {etf.symbol}
+                            {etf.symbol}{" "}
+                            <span className="text-[10px] font-normal text-slate-400">
+                              美债ETF
+                            </span>
                           </div>
                           <div className="text-[10px] text-slate-400">
                             1年回报 {etf.return1Y.toFixed(2)}%
+                          </div>
+                        </div>
+                        <div className="text-right">
+                          <div className="text-xs font-bold text-emerald-300">
+                            +{formatTokenAmount(estGain)} USD
+                          </div>
+                          <div className="text-[10px] text-slate-500">
+                            {days}天预估
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                  {REFERENCE_RWAS.map((sym) => {
+                    const rwa = rwaProducts.find((r) => r.symbol === sym);
+                    if (!rwa) return null;
+                    const estGain =
+                      principal * (rwa.apy / 100) * (days / 365);
+                    return (
+                      <div
+                        key={`rwa-${sym}`}
+                        className="rounded-lg border border-slate-800/90 bg-slate-950/65 px-3 py-2 flex items-center justify-between tabular-nums"
+                      >
+                        <div>
+                          <div className="text-xs font-bold text-cyan-300">
+                            {rwa.symbol}{" "}
+                            <span className="text-[10px] font-normal text-slate-400">
+                              {rwa.issuer.split(" ")[0]}
+                            </span>
+                          </div>
+                          <div className="text-[10px] text-slate-400">
+                            实时 APY {rwa.apy.toFixed(2)}%
                           </div>
                         </div>
                         <div className="text-right">

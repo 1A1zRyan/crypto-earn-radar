@@ -5,8 +5,11 @@ import {
   Activity,
   ArrowDownUp,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   Clock,
   ExternalLink,
+  Landmark,
   Layers,
   Radar,
   RefreshCw,
@@ -19,7 +22,7 @@ import {
   EarnProduct,
   ExchangeId,
   EXCHANGE_META,
-  MAJOR_COINS,
+  isCoreAsset,
   ProductType,
   STABLECOINS,
 } from "@/lib/types";
@@ -30,7 +33,7 @@ import { TradFiCashSection } from "@/components/TradFiCashSection";
 import { YieldCalculator } from "@/components/YieldCalculator";
 import { AssetDetailDrawer } from "@/components/AssetDetailDrawer";
 
-type AssetGroup = "all" | "stable" | "major";
+type AssetGroup = "core" | "stable" | "btc_eth" | "all";
 type SortKey = "baseApr" | "apr" | "asset" | "duration";
 
 const ALL_EXCHANGES: ExchangeId[] = ["binance", "okx", "bybit", "gate"];
@@ -56,9 +59,9 @@ export function EarnDashboard({
   const [rateMode, setRateMode] = useState<"base" | "max">("base");
   const [matrixFlexibleOnly, setMatrixFlexibleOnly] = useState(true);
 
-  // Table filters
+  // Table filters — default to core assets (Stablecoins + BTC + ETH); other coins collapsed
   const [search, setSearch] = useState("");
-  const [assetGroup, setAssetGroup] = useState<AssetGroup>("all");
+  const [assetGroup, setAssetGroup] = useState<AssetGroup>("core");
   const [selectedExchanges, setSelectedExchanges] =
     useState<ExchangeId[]>(ALL_EXCHANGES);
   const [productType, setProductType] = useState<"all" | ProductType>("all");
@@ -134,7 +137,7 @@ export function EarnDashboard({
     return best;
   }, [products]);
 
-  // Top KPI highlights
+  // Top KPI highlights — focused on Stablecoins, US Treasury / RWA USD, BTC, and ETH
   const highlights = useMemo(() => {
     const available = products.filter(
       (p) =>
@@ -153,29 +156,60 @@ export function EarnDashboard({
       return best;
     };
 
-    return [
-      {
-        title: "最优稳定币 (USDT/USDC)",
-        product: pickBest((p) => p.asset === "USDT" || p.asset === "USDC"),
-        accent: "from-emerald-500/20 to-teal-500/5 border-emerald-500/30",
-      },
-      {
-        title: "最优 BTC 收益",
-        product: pickBest((p) => p.asset === "BTC"),
-        accent: "from-amber-500/20 to-orange-500/5 border-amber-500/30",
-      },
-      {
-        title: "最优 ETH 收益",
-        product: pickBest((p) => p.asset === "ETH"),
-        accent: "from-sky-500/20 to-indigo-500/5 border-sky-500/30",
-      },
-      {
-        title: "最优 SOL 收益",
-        product: pickBest((p) => p.asset === "SOL"),
-        accent: "from-violet-500/20 to-fuchsia-500/5 border-violet-500/30",
-      },
-    ];
-  }, [products, rateMode, matrixFlexibleOnly]);
+    const bestEtf = tradfi?.etfs?.[0] ?? null;
+    const bestTreasuryRwa =
+      tradfi?.rwaProducts?.find((r) => r.isTreasuryBacked) ?? null;
+    const useRwaOverEtf =
+      bestTreasuryRwa &&
+      (!bestEtf || bestTreasuryRwa.apy > bestEtf.return1Y);
+
+    return {
+      cryptoCards: [
+        {
+          title: "最优稳定币 (USDT/USDC)",
+          product: pickBest((p) => p.asset === "USDT" || p.asset === "USDC"),
+          accent: "from-emerald-500/20 to-teal-500/5 border-emerald-500/30",
+        },
+        {
+          title: "最优 BTC 收益",
+          product: pickBest((p) => p.asset === "BTC"),
+          accent: "from-amber-500/20 to-orange-500/5 border-amber-500/30",
+        },
+        {
+          title: "最优 ETH 收益",
+          product: pickBest((p) => p.asset === "ETH"),
+          accent: "from-sky-500/20 to-indigo-500/5 border-sky-500/30",
+        },
+      ],
+      treasuryCard: useRwaOverEtf
+        ? {
+            rate: bestTreasuryRwa.apy,
+            symbol: bestTreasuryRwa.symbol,
+            badge: bestTreasuryRwa.issuer,
+            label: bestTreasuryRwa.spotVenues[0] || "美债 RWA",
+          }
+        : bestEtf
+        ? {
+            rate: bestEtf.return1Y,
+            symbol: bestEtf.symbol,
+            badge: "Binance 精选 ETF",
+            label: bestEtf.category,
+          }
+        : null,
+    };
+  }, [products, tradfi, rateMode, matrixFlexibleOnly]);
+
+  const hiddenNonCoreCount = useMemo(() => {
+    const exSet = new Set(selectedExchanges);
+    let count = 0;
+    for (const p of products) {
+      if (!exSet.has(p.exchange)) continue;
+      if (hideSoldOut && p.status === "sold_out") continue;
+      if (productType !== "all" && p.productType !== productType) continue;
+      if (!isCoreAsset(p.asset)) count++;
+    }
+    return count;
+  }, [products, selectedExchanges, hideSoldOut, productType]);
 
   // Filtered & sorted full table
   const filteredProducts = useMemo(() => {
@@ -186,9 +220,17 @@ export function EarnDashboard({
       if (!exSet.has(p.exchange)) return false;
       if (hideSoldOut && p.status === "sold_out") return false;
       if (productType !== "all" && p.productType !== productType) return false;
-      if (assetGroup === "stable" && !STABLECOINS.has(p.asset)) return false;
-      if (assetGroup === "major" && !MAJOR_COINS.has(p.asset)) return false;
-      if (q && !p.asset.includes(q) && !p.categoryLabel.toUpperCase().includes(q)) {
+      // When user explicitly types a search query, search across all assets so nothing is missed
+      if (!q) {
+        if (assetGroup === "core" && !isCoreAsset(p.asset)) return false;
+        if (assetGroup === "stable" && !STABLECOINS.has(p.asset)) return false;
+        if (assetGroup === "btc_eth" && p.asset !== "BTC" && p.asset !== "ETH") {
+          return false;
+        }
+      } else if (
+        !p.asset.includes(q) &&
+        !p.categoryLabel.toUpperCase().includes(q)
+      ) {
         return false;
       }
       return true;
@@ -376,7 +418,84 @@ export function EarnDashboard({
 
         {/* KPI Highlight Cards */}
         <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          {highlights.map((card) => {
+          {highlights.cryptoCards.slice(0, 1).map((card) => {
+            const prod = card.product;
+            const rate = prod
+              ? rateMode === "base"
+                ? prod.baseApr
+                : prod.apr
+              : null;
+
+            return (
+              <div
+                key={card.title}
+                onClick={() => prod && setSelectedAsset(prod.asset)}
+                className={`rounded-2xl border bg-gradient-to-br p-4 transition-transform hover:-translate-y-0.5 ${
+                  prod ? "cursor-pointer" : ""
+                } ${card.accent}`}
+              >
+                <div className="flex items-center justify-between text-xs text-slate-300">
+                  <span>{card.title}</span>
+                  <Sparkles className="h-3.5 w-3.5 text-emerald-300/80" />
+                </div>
+
+                {loading ? (
+                  <div className="mt-3 h-10 w-28 animate-pulse rounded-lg bg-slate-800/80" />
+                ) : prod && rate !== null ? (
+                  <>
+                    <div className="mt-2.5 flex items-baseline gap-2 tabular-nums">
+                      <span className="text-3xl font-bold tracking-tight text-white">
+                        {rate.toFixed(2)}%
+                      </span>
+                      <span className="text-xs font-medium text-slate-300">
+                        {prod.asset}
+                      </span>
+                    </div>
+                    <div className="mt-3 flex items-center justify-between gap-2">
+                      <ExchangeBadge exchange={prod.exchange} size="sm" />
+                      <span className="text-[11px] text-slate-300 truncate">
+                        {prod.categoryLabel}
+                      </span>
+                    </div>
+                  </>
+                ) : (
+                  <div className="mt-4 text-sm text-slate-500">暂无数据</div>
+                )}
+              </div>
+            );
+          })}
+
+          {/* US Treasury ETF / RWA USD Highlight Card */}
+          <div className="rounded-2xl border bg-gradient-to-br from-amber-500/20 to-yellow-500/5 border-amber-500/35 p-4">
+            <div className="flex items-center justify-between text-xs text-amber-200">
+              <span>最优美债 ETF / RWA 美元</span>
+              <Landmark className="h-3.5 w-3.5 text-amber-300" />
+            </div>
+            {highlights.treasuryCard ? (
+              <>
+                <div className="mt-2.5 flex items-baseline gap-2 tabular-nums">
+                  <span className="text-3xl font-bold tracking-tight text-amber-300">
+                    {highlights.treasuryCard.rate.toFixed(2)}%
+                  </span>
+                  <span className="text-xs font-medium text-slate-200">
+                    {highlights.treasuryCard.symbol}
+                  </span>
+                </div>
+                <div className="mt-3 flex items-center justify-between gap-2">
+                  <span className="inline-flex items-center rounded-md border border-amber-500/35 bg-amber-500/15 px-2 py-0.5 text-[11px] font-medium text-amber-300">
+                    {highlights.treasuryCard.badge}
+                  </span>
+                  <span className="text-[11px] text-slate-300 truncate">
+                    {highlights.treasuryCard.label}
+                  </span>
+                </div>
+              </>
+            ) : (
+              <div className="mt-4 text-sm text-slate-500">加载中...</div>
+            )}
+          </div>
+
+          {highlights.cryptoCards.slice(1).map((card) => {
             const prod = card.product;
             const rate = prod
               ? rateMode === "base"
@@ -465,6 +584,7 @@ export function EarnDashboard({
         <YieldCalculator
           products={products}
           tradfiEtfs={tradfi?.etfs}
+          rwaProducts={tradfi?.rwaProducts}
           onSelectAsset={setSelectedAsset}
         />
 
@@ -504,12 +624,13 @@ export function EarnDashboard({
             {/* Filter Toolbar */}
             <div className="flex flex-wrap items-center gap-3 text-xs">
               {/* Asset Group */}
-              <div className="inline-flex rounded-xl border border-slate-800 bg-slate-950/70 p-1">
+              <div className="inline-flex flex-wrap rounded-xl border border-slate-800 bg-slate-950/70 p-1">
                 {(
                   [
-                    ["all", "全部币种"],
-                    ["stable", "稳定币"],
-                    ["major", "主流币"],
+                    ["core", "核心关注（稳定币 / BTC / ETH）"],
+                    ["stable", "仅稳定币"],
+                    ["btc_eth", "仅 BTC / ETH"],
+                    ["all", `展开全部币种 (+${hiddenNonCoreCount})`],
                   ] as const
                 ).map(([key, label]) => (
                   <button
@@ -769,6 +890,38 @@ export function EarnDashboard({
                 className="rounded-xl border border-slate-700 bg-slate-800/80 px-5 py-2 text-xs font-medium text-slate-200 hover:border-emerald-500/50 hover:text-emerald-300 transition-colors"
               >
                 加载更多（剩余 {filteredProducts.length - visibleCount} 条）
+              </button>
+            </div>
+          )}
+
+          {!search.trim() && assetGroup !== "all" && hiddenNonCoreCount > 0 && (
+            <div className="border-t border-slate-800/70 bg-slate-950/35 px-5 py-3 flex items-center justify-center">
+              <button
+                type="button"
+                onClick={() => {
+                  setAssetGroup("all");
+                  setVisibleCount(40);
+                }}
+                className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1 text-xs font-medium text-slate-400 hover:bg-slate-800/80 hover:text-slate-200 transition-colors cursor-pointer"
+              >
+                <ChevronDown className="h-3.5 w-3.5" />
+                已默认折叠其余 {hiddenNonCoreCount} 个非核心币种产品 · 点击展开全市场
+              </button>
+            </div>
+          )}
+
+          {!search.trim() && assetGroup === "all" && (
+            <div className="border-t border-slate-800/70 bg-slate-950/35 px-5 py-3 flex items-center justify-center">
+              <button
+                type="button"
+                onClick={() => {
+                  setAssetGroup("core");
+                  setVisibleCount(40);
+                }}
+                className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1 text-xs font-medium text-slate-400 hover:bg-slate-800/80 hover:text-slate-200 transition-colors cursor-pointer"
+              >
+                <ChevronUp className="h-3.5 w-3.5" />
+                收起其他币种（恢复仅看稳定币 / BTC / ETH）
               </button>
             </div>
           )}
