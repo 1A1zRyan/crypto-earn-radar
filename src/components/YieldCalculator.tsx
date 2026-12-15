@@ -1,11 +1,26 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Calculator, ChevronDown, ChevronUp, ExternalLink, Landmark, Sparkles } from "lucide-react";
+import {
+  Calculator,
+  ChevronDown,
+  ChevronUp,
+  ExternalLink,
+  Landmark,
+  Sparkles,
+} from "lucide-react";
 import { EarnProduct, ExchangeId } from "@/lib/types";
 import { RwaYieldItem, TradFiEtfItem } from "@/lib/tradfi";
 import { getEarnProductRating, getEtfRating, getRwaRating } from "@/lib/ratings";
 import { simulateProductYield } from "@/lib/calculator";
+import {
+  localizeAccrual,
+  localizeCategoryLabel,
+  localizeLiquidity,
+  localizeSubscribeLabel,
+  localizeTierLabel,
+} from "@/lib/i18n";
+import { useI18n } from "@/components/I18nProvider";
 import { ExchangeBadge } from "@/components/ExchangeBadge";
 import { RatingBadge } from "@/components/RatingBadge";
 
@@ -27,6 +42,7 @@ export function YieldCalculator({
   rwaProducts = [],
   onSelectAsset,
 }: YieldCalculatorProps) {
+  const { locale, t } = useI18n();
   const [asset, setAsset] = useState("USDT");
   const [principalStr, setPrincipalStr] = useState("10000");
   const [days, setDays] = useState(30);
@@ -47,7 +63,6 @@ export function YieldCalculator({
         (!flexibleOnly || p.productType === "flexible")
     );
 
-    // Pick best product per exchange for this principal
     const bestByExchange = new Map<
       ExchangeId,
       ReturnType<typeof simulateProductYield>
@@ -69,7 +84,9 @@ export function YieldCalculator({
   const topEarnings = simulations[0]?.projectedEarnings ?? 0;
 
   function formatTokenAmount(val: number): string {
-    if (val >= 1000) return val.toLocaleString("en-US", { maximumFractionDigits: 2 });
+    if (val >= 1000) {
+      return val.toLocaleString("en-US", { maximumFractionDigits: 2 });
+    }
     if (val >= 1) return val.toFixed(4);
     if (val >= 0.0001) return val.toFixed(6);
     return val.toFixed(8);
@@ -81,11 +98,9 @@ export function YieldCalculator({
         <div>
           <h2 className="text-base font-semibold text-white flex items-center gap-2">
             <Calculator className="h-4 w-4 text-emerald-400" />
-            智能阶梯收益计算器
+            {t.calcTitle}
           </h2>
-          <p className="text-xs text-slate-400 mt-0.5">
-            自动按各交易所小额加息上限与超额基础利率分段计算，还原大额投入的真实综合年化
-          </p>
+          <p className="text-xs text-slate-400 mt-0.5">{t.calcSubtitle}</p>
         </div>
 
         <label className="inline-flex items-center gap-2 text-xs text-slate-300 cursor-pointer select-none">
@@ -95,7 +110,7 @@ export function YieldCalculator({
             onChange={(e) => setFlexibleOnly(e.target.checked)}
             className="rounded border-slate-700 bg-slate-950 text-emerald-500 focus:ring-emerald-500/40"
           />
-          仅对比活期产品
+          {t.calcFlexOnly}
         </label>
       </div>
 
@@ -103,12 +118,14 @@ export function YieldCalculator({
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-5">
         {/* Coin selector */}
         <div className="space-y-2">
-          <label className="text-xs font-medium text-slate-400">投入币种</label>
+          <label className="text-xs font-medium text-slate-400">
+            {t.calcCoinLabel}
+          </label>
           <input
             type="text"
             value={asset}
             onChange={(e) => setAsset(e.target.value.toUpperCase())}
-            placeholder="输入币种，如 USDT"
+            placeholder={t.calcCoinPlaceholder}
             className="w-full rounded-xl border border-slate-700/80 bg-slate-950/70 px-3.5 py-2.5 text-sm font-semibold text-white placeholder:text-slate-500 focus:border-emerald-500/60 focus:outline-none"
           />
           <div className="flex flex-wrap gap-1.5">
@@ -120,8 +137,6 @@ export function YieldCalculator({
                   setAsset(sym);
                   if (sym === "BTC") setPrincipalStr("1");
                   else if (sym === "ETH") setPrincipalStr("10");
-                  else if (sym === "SOL") setPrincipalStr("100");
-                  else if (sym === "BNB") setPrincipalStr("20");
                   else setPrincipalStr("10000");
                 }}
                 className={`rounded-lg px-2 py-1 text-[11px] font-medium transition-colors ${
@@ -139,7 +154,7 @@ export function YieldCalculator({
         {/* Principal input */}
         <div className="space-y-2">
           <label className="text-xs font-medium text-slate-400">
-            投入数量 ({asset || "TOKEN"})
+            {t.calcPrincipalLabel(asset)}
           </label>
           <input
             type="number"
@@ -165,7 +180,9 @@ export function YieldCalculator({
 
         {/* Holding days */}
         <div className="space-y-2">
-          <label className="text-xs font-medium text-slate-400">持有天数</label>
+          <label className="text-xs font-medium text-slate-400">
+            {t.calcDaysLabel}
+          </label>
           <div className="flex items-center gap-2">
             <input
               type="number"
@@ -177,7 +194,9 @@ export function YieldCalculator({
               }
               className="w-full rounded-xl border border-slate-700/80 bg-slate-950/70 px-3.5 py-2.5 text-sm font-semibold text-white tabular-nums focus:border-emerald-500/60 focus:outline-none"
             />
-            <span className="text-xs text-slate-400 shrink-0">天</span>
+            <span className="text-xs text-slate-400 shrink-0">
+              {t.calcDayUnit}
+            </span>
           </div>
           <div className="flex flex-wrap gap-1.5">
             {QUICK_DAYS.map((d) => (
@@ -191,7 +210,7 @@ export function YieldCalculator({
                     : "bg-slate-800/70 text-slate-400 border border-slate-700/50 hover:text-slate-200"
                 }`}
               >
-                {d === 365 ? "1 年" : `${d} 天`}
+                {d === 365 ? t.calcOneYear : t.calcDaysChip(d)}
               </button>
             ))}
           </div>
@@ -201,7 +220,7 @@ export function YieldCalculator({
       {/* Results */}
       {simulations.length === 0 ? (
         <div className="rounded-xl border border-dashed border-slate-800 bg-slate-950/40 py-8 text-center text-sm text-slate-400">
-          未找到 <span className="text-white font-semibold">{asset}</span> 的可申购产品，试试切换其他币种或取消「仅对比活期产品」。
+          {t.calcEmpty(asset)}
         </div>
       ) : (
         <div className="space-y-2.5">
@@ -232,17 +251,23 @@ export function YieldCalculator({
                           size="xs"
                         />
                         <span className="text-xs text-slate-300">
-                          {sim.product.categoryLabel}
+                          {localizeCategoryLabel(
+                            sim.product.categoryLabel,
+                            locale
+                          )}
                         </span>
                         {isWinner && (
                           <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/20 px-2 py-0.5 text-[10px] font-semibold text-emerald-300">
                             <Sparkles className="h-3 w-3" />
-                            当前最优
+                            {t.calcBestBadge}
                           </span>
                         )}
                       </div>
                       <div className="flex flex-wrap items-center gap-2 text-[10px] text-slate-400">
-                        <span>起息：{sim.product.accrualStart}</span>
+                        <span>
+                          {t.accrualPrefix}
+                          {localizeAccrual(sim.product.accrualStart, locale)}
+                        </span>
                         <span className="text-slate-700">·</span>
                         <span
                           className={
@@ -253,7 +278,7 @@ export function YieldCalculator({
                               : "text-rose-300/90"
                           }
                         >
-                          {sim.product.liquidity}
+                          {localizeLiquidity(sim.product.liquidity, locale)}
                         </span>
                       </div>
                     </div>
@@ -261,7 +286,7 @@ export function YieldCalculator({
                     <div className="flex flex-wrap items-center gap-4 tabular-nums">
                       <div className="text-right">
                         <div className="text-[11px] text-slate-400">
-                          真实综合年化
+                          {t.calcEffectiveApr}
                         </div>
                         <div
                           className={`text-sm font-bold ${
@@ -274,7 +299,7 @@ export function YieldCalculator({
 
                       <div className="text-right min-w-[115px]">
                         <div className="text-[11px] text-slate-400">
-                          预计 {days} 天收益
+                          {t.calcProjectedEarnings(days)}
                         </div>
                         <div
                           className={`text-sm font-bold ${
@@ -294,7 +319,7 @@ export function YieldCalculator({
                         rel="noopener noreferrer"
                         className="inline-flex items-center gap-1 rounded-lg border border-emerald-500/35 bg-emerald-500/10 px-2.5 py-1.5 text-xs font-medium text-emerald-300 hover:bg-emerald-500/20 hover:text-white transition-colors"
                       >
-                        去认购
+                        {t.subscribe}
                         <ExternalLink className="h-3 w-3" />
                       </a>
 
@@ -304,7 +329,7 @@ export function YieldCalculator({
                           setExpandedId(isExpanded ? null : sim.product.id)
                         }
                         className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-800 hover:text-white transition-colors"
-                        title="查看阶梯拆解"
+                        title={t.calcBreakdownTooltip}
                       >
                         {isExpanded ? (
                           <ChevronUp className="h-4 w-4" />
@@ -330,28 +355,37 @@ export function YieldCalculator({
 
                 {isExpanded && (
                   <div className="border-t border-slate-800/70 bg-slate-950/60 px-4 py-3 text-xs space-y-2">
-                    <div className="flex items-center justify-between text-slate-400">
-                      <span>分段计息拆解（日均约 +{formatTokenAmount(sim.dailyEarnings)} {sim.product.asset}）</span>
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-slate-400">
+                      <span>
+                        {t.calcDailyAvgPrefix}
+                        {formatTokenAmount(sim.dailyEarnings)}{" "}
+                        {sim.product.asset})
+                      </span>
                       <button
                         type="button"
                         onClick={() => onSelectAsset(sim.product.asset)}
                         className="text-emerald-400 hover:text-emerald-300 underline underline-offset-2"
                       >
-                        查看 {sim.product.asset} 全部产品 →
+                        {t.calcViewAllAsset(sim.product.asset)}
                       </button>
                     </div>
                     <div className="space-y-1.5">
-                      {sim.tierBreakdown.map((t, i) => (
+                      {sim.tierBreakdown.map((tier, i) => (
                         <div
                           key={i}
                           className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-slate-900/80 px-3 py-1.5 tabular-nums"
                         >
-                          <span className="text-slate-300">{t.label}</span>
+                          <span className="text-slate-300">
+                            {localizeTierLabel(tier.label, locale)}
+                          </span>
                           <span className="text-slate-400">
-                            适用本金 {formatTokenAmount(t.allocated)} {sim.product.asset}
+                            {t.calcPrincipalUsed}{" "}
+                            {formatTokenAmount(tier.allocated)}{" "}
+                            {sim.product.asset}
                           </span>
                           <span className="font-semibold text-emerald-300">
-                            {t.apr.toFixed(2)}% APR → +{formatTokenAmount(t.earnings)}
+                            {tier.apr.toFixed(2)}% APR → +
+                            {formatTokenAmount(tier.earnings)}
                           </span>
                         </div>
                       ))}
@@ -370,10 +404,10 @@ export function YieldCalculator({
                 <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                   <span className="inline-flex items-center gap-1.5 font-semibold text-amber-300">
                     <Landmark className="h-3.5 w-3.5" />
-                    同额美元参考：美债 ETF & 生息美元 / 链上 RWA
+                    {t.calcRefTitle}
                   </span>
                   <span className="text-[11px] text-slate-400">
-                    无小额加息上限，大额资金收益稳定
+                    {t.calcRefNote}
                   </span>
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
@@ -398,7 +432,7 @@ export function YieldCalculator({
                             <RatingBadge rating={getEtfRating(etf)} size="xs" />
                           </div>
                           <div className="text-[10px] text-slate-400 mt-0.5">
-                            1年回报 {etf.return1Y.toFixed(2)}%
+                            {t.calcRef1Y} {etf.return1Y.toFixed(2)}%
                           </div>
                         </div>
                         <div className="text-right">
@@ -406,7 +440,7 @@ export function YieldCalculator({
                             +{formatTokenAmount(estGain)} USD
                           </div>
                           <div className="text-[10px] text-amber-300/80 inline-flex items-center gap-0.5 group-hover:text-amber-200">
-                            币安购买
+                            {t.buyOnBinance}
                             <ExternalLink className="h-2.5 w-2.5" />
                           </div>
                         </div>
@@ -439,7 +473,7 @@ export function YieldCalculator({
                             <RatingBadge rating={getRwaRating(rwa)} size="xs" />
                           </div>
                           <div className="text-[10px] text-slate-400 mt-0.5">
-                            实时 APY {rwa.apy.toFixed(2)}%
+                            {t.calcRefApy} {rwa.apy.toFixed(2)}%
                           </div>
                         </div>
                         <div className="text-right">
@@ -447,7 +481,7 @@ export function YieldCalculator({
                             +{formatTokenAmount(estGain)} USD
                           </div>
                           <div className="text-[10px] text-cyan-300/80 inline-flex items-center gap-0.5 group-hover:text-cyan-200">
-                            {primaryLink.label}
+                            {localizeSubscribeLabel(primaryLink.label, locale)}
                             <ExternalLink className="h-2.5 w-2.5" />
                           </div>
                         </div>

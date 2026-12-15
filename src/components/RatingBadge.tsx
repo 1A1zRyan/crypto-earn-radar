@@ -1,6 +1,8 @@
 "use client";
 
 import { RatingInfo } from "@/lib/ratings";
+import { localizeRating } from "@/lib/i18n";
+import { useI18n } from "@/components/I18nProvider";
 
 interface RatingBadgeProps {
   rating: RatingInfo;
@@ -21,6 +23,9 @@ export function RatingBadge({
   showRiskLabel = false,
   size = "sm",
 }: RatingBadgeProps) {
+  const { locale } = useI18n();
+  const loc = localizeRating(rating, locale);
+
   const sizeClass =
     size === "xs"
       ? "px-1.5 py-0.5 text-[10px] gap-1"
@@ -28,12 +33,12 @@ export function RatingBadge({
 
   return (
     <span
-      title={`${rating.grade}（${rating.riskLabel}）：${rating.summary}`}
-      className={`inline-flex items-center rounded-md border font-semibold tracking-tight whitespace-nowrap cursor-help ${sizeClass} ${TONE_STYLES[rating.tone]}`}
+      title={`${loc.grade} (${loc.riskLabel}): ${loc.summary}`}
+      className={`inline-flex items-center rounded-md border font-semibold tracking-tight whitespace-nowrap cursor-help ${sizeClass} ${TONE_STYLES[loc.tone]}`}
     >
-      <span>{rating.grade}</span>
+      <span>{loc.grade}</span>
       {showRiskLabel && (
-        <span className="font-normal opacity-85">· {rating.riskLabel}</span>
+        <span className="font-normal opacity-85">· {loc.riskLabel}</span>
       )}
     </span>
   );

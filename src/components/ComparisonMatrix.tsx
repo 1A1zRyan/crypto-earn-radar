@@ -1,7 +1,14 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { ArrowUpRight, ChevronDown, ChevronUp, Crown, ExternalLink, Layers } from "lucide-react";
+import {
+  ArrowUpRight,
+  ChevronDown,
+  ChevronUp,
+  Crown,
+  ExternalLink,
+  Layers,
+} from "lucide-react";
 import {
   CORE_MATRIX_ASSETS,
   EarnProduct,
@@ -10,6 +17,13 @@ import {
   EXTRA_MATRIX_ASSETS,
 } from "@/lib/types";
 import { EXCHANGE_RATINGS } from "@/lib/ratings";
+import {
+  localizeAccrual,
+  localizeExtraNote,
+  localizeLiquidity,
+  localizeTierLabel,
+} from "@/lib/i18n";
+import { useI18n } from "@/components/I18nProvider";
 import { RatingBadge } from "@/components/RatingBadge";
 
 const EXCHANGES: ExchangeId[] = ["binance", "okx", "bybit", "gate"];
@@ -27,6 +41,7 @@ export function ComparisonMatrix({
   flexibleOnly,
   onSelectAsset,
 }: ComparisonMatrixProps) {
+  const { locale, t } = useI18n();
   const [showExtraAssets, setShowExtraAssets] = useState(false);
 
   const visibleAssets = useMemo(
@@ -94,18 +109,16 @@ export function ComparisonMatrix({
     <section className="rounded-2xl border border-slate-800/90 bg-slate-900/55 backdrop-blur-md overflow-hidden">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800/80 px-5 py-4">
         <div>
-          <h2 className="text-base font-semibold text-white flex items-center gap-2">
-            核心币种跨所对比矩阵
+          <h2 className="text-base font-semibold text-white flex flex-wrap items-center gap-2">
+            {t.matrixTitle}
             <span className="rounded-full bg-emerald-500/15 px-2 py-0.5 text-[11px] font-medium text-emerald-300 border border-emerald-500/25">
-              {rateMode === "base" ? "大额基础年化" : "最高含加息年化"}
+              {rateMode === "base" ? t.matrixBadgeBase : t.matrixBadgeMax}
             </span>
           </h2>
-          <p className="text-xs text-slate-400 mt-0.5">
-            默认聚焦稳定币、BTC 与 ETH · 活期起息：Binance 下一分钟、OKX/Bybit/Gate 下一整点，均支持 T+0 随时申赎
-          </p>
+          <p className="text-xs text-slate-400 mt-0.5">{t.matrixSubtitle}</p>
         </div>
         <span className="text-xs text-slate-400">
-          {flexibleOnly ? "仅统计活期产品" : "包含活期 / 定期 / 链上质押最优"}
+          {flexibleOnly ? t.matrixScopeFlexible : t.matrixScopeAll}
         </span>
       </div>
 
@@ -113,7 +126,7 @@ export function ComparisonMatrix({
         <table className="w-full text-left border-collapse">
           <thead>
             <tr className="border-b border-slate-800/80 text-[11px] uppercase tracking-wider text-slate-400 bg-slate-950/40">
-              <th className="py-3 pl-5 pr-3 font-medium">币种</th>
+              <th className="py-3 pl-5 pr-3 font-medium">{t.colAsset}</th>
               {EXCHANGES.map((ex) => (
                 <th key={ex} className="py-3 px-3 font-medium text-right">
                   <div className="inline-flex items-center gap-1.5">
@@ -126,7 +139,9 @@ export function ComparisonMatrix({
                   </div>
                 </th>
               ))}
-              <th className="py-3 pl-3 pr-5 font-medium text-right">跨所利差</th>
+              <th className="py-3 pl-3 pr-5 font-medium text-right">
+                {t.colSpread}
+              </th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-800/60 text-sm">
@@ -164,16 +179,17 @@ export function ComparisonMatrix({
                   const altRate =
                     rateMode === "base" ? prod.apr : prod.baseApr;
                   const tierTooltipParts = [
-                    `起息：${prod.accrualStart}`,
-                    `流动性：${prod.liquidity}`,
+                    `${t.accrualPrefix}${localizeAccrual(prod.accrualStart, locale)}`,
+                    `${t.drawerLiquidityPrefix}${localizeLiquidity(prod.liquidity, locale)}`,
                     ...(prod.tiers?.length
                       ? prod.tiers.map(
-                          (t) => `${t.label}: ${t.apr.toFixed(2)}%`
+                          (tier) =>
+                            `${localizeTierLabel(tier.label, locale)}: ${tier.apr.toFixed(2)}%`
                         )
                       : prod.extraNote
-                      ? [prod.extraNote]
+                      ? [localizeExtraNote(prod.extraNote, locale) ?? ""]
                       : []),
-                  ];
+                  ].filter(Boolean);
                   const tierTooltip = tierTooltipParts.join(" | ");
 
                   return (
@@ -204,29 +220,35 @@ export function ComparisonMatrix({
                         <div className="flex items-center gap-1.5 text-[10px] text-slate-400 mt-0.5">
                           {prod.durationDays ? (
                             <span className="text-sky-400">
-                              {prod.durationDays}天定期
+                              {locale === "zh"
+                                ? `${prod.durationDays}天定期`
+                                : locale === "fr"
+                                ? `Fixe ${prod.durationDays}j`
+                                : `Fixed ${prod.durationDays}d`}
                             </span>
                           ) : prod.productType === "onchain" ? (
-                            <span className="text-violet-400">链上</span>
+                            <span className="text-violet-400">
+                              {t.typeOnchain}
+                            </span>
                           ) : prod.hasTieredApr && altRate !== displayRate ? (
                             <span className="inline-flex items-center gap-0.5 text-amber-300/90">
                               <Layers className="h-2.5 w-2.5" />
                               {rateMode === "base"
-                                ? `最高 ${altRate.toFixed(2)}%`
-                                : `基础 ${altRate.toFixed(2)}%`}
+                                ? `${locale === "zh" ? "最高" : "Max"} ${altRate.toFixed(2)}%`
+                                : `${locale === "zh" ? "基础" : "Base"} ${altRate.toFixed(2)}%`}
                             </span>
                           ) : (
-                            <span>活期</span>
+                            <span>{t.typeFlexible}</span>
                           )}
                           <a
                             href={prod.sourceUrl}
                             target="_blank"
                             rel="noopener noreferrer"
                             onClick={(e) => e.stopPropagation()}
-                            title={`前往 ${EXCHANGE_META[ex].name} 认购 ${row.asset}`}
+                            title={`${t.subscribe} · ${EXCHANGE_META[ex].name} ${row.asset}`}
                             className="inline-flex items-center gap-0.5 text-cyan-400/80 hover:text-cyan-300 transition-colors"
                           >
-                            认购
+                            {t.cellSubscribe}
                             <ExternalLink className="h-2.5 w-2.5" />
                           </a>
                         </div>
@@ -260,12 +282,12 @@ export function ComparisonMatrix({
           {showExtraAssets ? (
             <>
               <ChevronUp className="h-3.5 w-3.5" />
-              收起其他币种（仅看稳定币 / BTC / ETH）
+              {t.matrixCollapseExtra}
             </>
           ) : (
             <>
               <ChevronDown className="h-3.5 w-3.5" />
-              展开其他 {EXTRA_MATRIX_ASSETS.length} 个币种（SOL / BNB / XRP / DOGE 等）
+              {t.matrixExpandExtra(EXTRA_MATRIX_ASSETS.length)}
             </>
           )}
         </button>

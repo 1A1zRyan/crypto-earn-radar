@@ -13,6 +13,15 @@ import {
   HistoryApiResponse,
   HistoryPoint,
 } from "@/lib/types";
+import {
+  getIntlLocale,
+  localizeAccrual,
+  localizeCategoryLabel,
+  localizeExtraNote,
+  localizeLiquidity,
+  localizeTierLabel,
+} from "@/lib/i18n";
+import { useI18n } from "@/components/I18nProvider";
 import { ExchangeBadge } from "@/components/ExchangeBadge";
 import { RatingBadge } from "@/components/RatingBadge";
 import { getEarnProductRating } from "@/lib/ratings";
@@ -28,6 +37,9 @@ export function AssetDetailDrawer({
   products,
   onClose,
 }: AssetDetailDrawerProps) {
+  const { locale, t } = useI18n();
+  const intlLocale = getIntlLocale(locale);
+
   const [history, setHistory] = useState<HistoryPoint[]>([]);
   const [loadingHistory, setLoadingHistory] = useState(false);
   const [hoverIndex, setHoverIndex] = useState<number | null>(null);
@@ -118,24 +130,24 @@ export function AssetDetailDrawer({
       <aside className="relative z-10 flex h-full w-full max-w-xl flex-col border-l border-slate-800 bg-[#0b1120] shadow-2xl">
         {/* Header */}
         <div className="flex items-center justify-between border-b border-slate-800 px-6 py-4">
-          <div>
-            <div className="flex items-center gap-2.5">
-              <span className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-sm font-bold text-emerald-300">
-                {asset.slice(0, 4)}
-              </span>
-              <div>
-                <h3 className="text-lg font-bold text-white">{asset} 全所理财对比</h3>
-                <p className="text-xs text-slate-400">
-                  共收录 {assetProducts.length} 个实时 Earn 产品
-                </p>
-              </div>
+          <div className="flex items-center gap-2.5">
+            <span className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-sm font-bold text-emerald-300">
+              {asset.slice(0, 4)}
+            </span>
+            <div>
+              <h3 className="text-lg font-bold text-white">
+                {t.drawerTitle(asset)}
+              </h3>
+              <p className="text-xs text-slate-400">
+                {t.drawerCount(assetProducts.length)}
+              </p>
             </div>
           </div>
           <button
             type="button"
             onClick={onClose}
             className="rounded-lg p-2 text-slate-400 hover:bg-slate-800 hover:text-white transition-colors"
-            aria-label="关闭"
+            aria-label={t.drawerClose}
           >
             <X className="h-5 w-5" />
           </button>
@@ -145,26 +157,29 @@ export function AssetDetailDrawer({
         <div className="flex-1 overflow-y-auto p-6 space-y-6">
           {/* 48h Rate History Chart (OKX Market Reference) */}
           <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-4">
-            <div className="flex items-center justify-between mb-3">
+            <div className="flex items-center justify-between mb-3 gap-2">
               <div className="flex items-center gap-2 text-xs font-medium text-slate-200">
-                <TrendingUp className="h-4 w-4 text-cyan-400" />
-                OKX 活期市场利率 48 小时趋势
+                <TrendingUp className="h-4 w-4 text-cyan-400 shrink-0" />
+                {t.drawerHistoryTitle}
               </div>
               {activePoint ? (
                 <div className="text-xs tabular-nums text-cyan-300 font-semibold">
                   {activePoint.val.toFixed(2)}%{" "}
                   <span className="text-slate-400 font-normal">
-                    ({new Date(activePoint.pt.ts).toLocaleString("zh-CN", {
+                    (
+                    {new Date(activePoint.pt.ts).toLocaleString(intlLocale, {
                       month: "2-digit",
                       day: "2-digit",
                       hour: "2-digit",
                       minute: "2-digit",
-                    })})
+                    })}
+                    )
                   </span>
                 </div>
               ) : chartStats ? (
                 <div className="text-[11px] tabular-nums text-slate-400">
-                  区间 {chartStats.minVal.toFixed(2)}% – {chartStats.maxVal.toFixed(2)}%
+                  {t.drawerRangePrefix} {chartStats.minVal.toFixed(2)}% –{" "}
+                  {chartStats.maxVal.toFixed(2)}%
                 </div>
               ) : null}
             </div>
@@ -172,11 +187,11 @@ export function AssetDetailDrawer({
             {loadingHistory ? (
               <div className="flex h-36 items-center justify-center gap-2 text-xs text-slate-400">
                 <Loader2 className="h-4 w-4 animate-spin text-emerald-400" />
-                加载历史利率数据...
+                {t.drawerHistoryLoading}
               </div>
             ) : !chartStats ? (
               <div className="flex h-28 items-center justify-center text-xs text-slate-500">
-                OKX 暂未提供 {asset} 的公开小时级历史利率数据
+                {t.drawerHistoryEmpty(asset)}
               </div>
             ) : (
               <div className="relative">
@@ -223,7 +238,6 @@ export function AssetDetailDrawer({
                     </>
                   )}
 
-                  {/* Invisible hover slices */}
                   {chartStats.coords.map((c, i) => {
                     const sliceW = chartStats.width / chartStats.coords.length;
                     return (
@@ -241,7 +255,7 @@ export function AssetDetailDrawer({
                 </svg>
                 <div className="mt-1.5 flex justify-between text-[10px] text-slate-500 tabular-nums">
                   <span>
-                    {new Date(history[0].ts).toLocaleString("zh-CN", {
+                    {new Date(history[0].ts).toLocaleString(intlLocale, {
                       month: "2-digit",
                       day: "2-digit",
                       hour: "2-digit",
@@ -250,7 +264,7 @@ export function AssetDetailDrawer({
                   </span>
                   <span>
                     {new Date(history[history.length - 1].ts).toLocaleString(
-                      "zh-CN",
+                      intlLocale,
                       {
                         month: "2-digit",
                         day: "2-digit",
@@ -267,7 +281,7 @@ export function AssetDetailDrawer({
           {/* All products list */}
           <div className="space-y-3">
             <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-400">
-              各交易所可申购产品（按基础年化排序）
+              {t.drawerListHeading}
             </h4>
 
             {assetProducts.map((p) => (
@@ -285,20 +299,23 @@ export function AssetDetailDrawer({
                         size="xs"
                       />
                       <span className="text-xs font-medium text-slate-200">
-                        {p.categoryLabel}
+                        {localizeCategoryLabel(p.categoryLabel, locale)}
                       </span>
                       {p.status === "sold_out" && (
                         <span className="rounded bg-rose-500/15 px-1.5 py-0.5 text-[10px] text-rose-300 border border-rose-500/25">
-                          已售罄
+                          {t.soldOutTag}
                         </span>
                       )}
                     </div>
                     {p.extraNote && (
-                      <p className="text-[11px] text-slate-400">{p.extraNote}</p>
+                      <p className="text-[11px] text-slate-400">
+                        {localizeExtraNote(p.extraNote, locale)}
+                      </p>
                     )}
                     <div className="flex flex-wrap items-center gap-2 pt-0.5 text-[10px]">
                       <span className="rounded bg-slate-800/90 border border-slate-700/70 px-1.5 py-0.5 text-slate-300">
-                        起息：{p.accrualStart}
+                        {t.accrualPrefix}
+                        {localizeAccrual(p.accrualStart, locale)}
                       </span>
                       <span
                         className={`rounded border px-1.5 py-0.5 font-medium ${
@@ -309,7 +326,8 @@ export function AssetDetailDrawer({
                             : "bg-rose-500/10 text-rose-300 border-rose-500/25"
                         }`}
                       >
-                        流动性：{p.liquidity}
+                        {t.drawerLiquidityPrefix}
+                        {localizeLiquidity(p.liquidity, locale)}
                       </span>
                     </div>
                   </div>
@@ -320,8 +338,8 @@ export function AssetDetailDrawer({
                     </div>
                     <div className="text-[10px] text-slate-400">
                       {p.hasTieredApr && p.apr !== p.baseApr
-                        ? `最高 ${p.apr.toFixed(2)}% (阶梯)`
-                        : "基础年化"}
+                        ? t.drawerMaxTiered(p.apr.toFixed(2))
+                        : t.drawerBaseLabel}
                     </div>
                   </div>
                 </div>
@@ -330,16 +348,18 @@ export function AssetDetailDrawer({
                   <div className="rounded-lg bg-slate-950/60 border border-slate-800/80 p-2.5 space-y-1">
                     <div className="flex items-center gap-1.5 text-[11px] font-medium text-amber-300">
                       <Layers className="h-3 w-3" />
-                      阶梯利率明细
+                      {t.drawerTierDetails}
                     </div>
-                    {p.tiers.map((t, i) => (
+                    {p.tiers.map((tier, i) => (
                       <div
                         key={i}
                         className="flex items-center justify-between text-xs tabular-nums"
                       >
-                        <span className="text-slate-400">{t.label}</span>
+                        <span className="text-slate-400">
+                          {localizeTierLabel(tier.label, locale)}
+                        </span>
                         <span className="font-semibold text-slate-200">
-                          {t.apr.toFixed(2)}%
+                          {tier.apr.toFixed(2)}%
                         </span>
                       </div>
                     ))}
@@ -348,7 +368,9 @@ export function AssetDetailDrawer({
 
                 <div className="flex items-center justify-between pt-1 text-[11px] text-slate-400">
                   <span>
-                    {p.minAmount ? `起投 ${p.minAmount} ${p.asset}` : "无明确起投限制"}
+                    {p.minAmount
+                      ? `${t.minAmountPrefix} ${p.minAmount} ${p.asset}`
+                      : t.drawerNoMin}
                   </span>
                   <a
                     href={p.sourceUrl}
@@ -356,7 +378,7 @@ export function AssetDetailDrawer({
                     rel="noopener noreferrer"
                     className="inline-flex items-center gap-1 rounded-lg border border-emerald-500/35 bg-emerald-500/10 px-2.5 py-1 font-medium text-emerald-300 hover:bg-emerald-500/20 hover:text-white transition-colors"
                   >
-                    前往认购
+                    {t.drawerGoSubscribe}
                     <ExternalLink className="h-3 w-3" />
                   </a>
                 </div>

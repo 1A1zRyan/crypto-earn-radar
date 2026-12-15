@@ -9,6 +9,7 @@ import {
   ChevronUp,
   Clock,
   ExternalLink,
+  Globe,
   Landmark,
   Layers,
   Radar,
@@ -32,8 +33,17 @@ import {
   getEarnProductRating,
   getEtfRating,
   getRwaRating,
-  RATING_LEGEND,
 } from "@/lib/ratings";
+import {
+  getIntlLocale,
+  getRatingLegend,
+  LOCALES,
+  localizeAccrual,
+  localizeCategoryLabel,
+  localizeExtraNote,
+  localizeLiquidity,
+} from "@/lib/i18n";
+import { useI18n } from "@/components/I18nProvider";
 import { ExchangeBadge } from "@/components/ExchangeBadge";
 import { RatingBadge } from "@/components/RatingBadge";
 import { ComparisonMatrix } from "@/components/ComparisonMatrix";
@@ -55,6 +65,10 @@ export function EarnDashboard({
   initialData,
   initialTradFi,
 }: EarnDashboardProps) {
+  const { locale, setLocale, t } = useI18n();
+  const intlLocale = getIntlLocale(locale);
+  const ratingLegend = useMemo(() => getRatingLegend(locale), [locale]);
+
   const [data, setData] = useState<EarnApiResponse | null>(initialData);
   const [tradfi, setTradfi] = useState<TradFiApiResponse | null>(initialTradFi);
   const [loading, setLoading] = useState(!initialData);
@@ -88,9 +102,9 @@ export function EarnDashboard({
     try {
       const [res, tradfiRes] = await Promise.all([
         fetch(`/api/earn${force ? "?refresh=1" : ""}`, { cache: "no-store" }),
-        fetch(`/api/tradfi${force ? "?refresh=1" : ""}`, { cache: "no-store" }).catch(
-          () => null
-        ),
+        fetch(`/api/tradfi${force ? "?refresh=1" : ""}`, {
+          cache: "no-store",
+        }).catch(() => null),
       ]);
       if (!res.ok) {
         throw new Error(`API HTTP ${res.status}`);
@@ -103,7 +117,7 @@ export function EarnDashboard({
       }
       setCountdown(60);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "加载实时数据失败");
+      setError(err instanceof Error ? err.message : "Failed to fetch live data");
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -159,7 +173,11 @@ export function EarnDashboard({
       for (const p of available) {
         if (!predicate(p)) continue;
         const r = rateMode === "base" ? p.baseApr : p.apr;
-        const bestR = best ? (rateMode === "base" ? best.baseApr : best.apr) : -1;
+        const bestR = best
+          ? rateMode === "base"
+            ? best.baseApr
+            : best.apr
+          : -1;
         if (r > bestR) best = p;
       }
       return best;
@@ -169,23 +187,22 @@ export function EarnDashboard({
     const bestTreasuryRwa =
       tradfi?.rwaProducts?.find((r) => r.isTreasuryBacked) ?? null;
     const useRwaOverEtf =
-      bestTreasuryRwa &&
-      (!bestEtf || bestTreasuryRwa.apy > bestEtf.return1Y);
+      bestTreasuryRwa && (!bestEtf || bestTreasuryRwa.apy > bestEtf.return1Y);
 
     return {
       cryptoCards: [
         {
-          title: "最优稳定币 (USDT/USDC)",
+          title: t.kpiBestStable,
           product: pickBest((p) => p.asset === "USDT" || p.asset === "USDC"),
           accent: "from-emerald-500/20 to-teal-500/5 border-emerald-500/30",
         },
         {
-          title: "最优 BTC 收益",
+          title: t.kpiBestBtc,
           product: pickBest((p) => p.asset === "BTC"),
           accent: "from-amber-500/20 to-orange-500/5 border-amber-500/30",
         },
         {
-          title: "最优 ETH 收益",
+          title: t.kpiBestEth,
           product: pickBest((p) => p.asset === "ETH"),
           accent: "from-sky-500/20 to-indigo-500/5 border-sky-500/30",
         },
@@ -195,7 +212,6 @@ export function EarnDashboard({
             rate: bestTreasuryRwa.apy,
             symbol: bestTreasuryRwa.symbol,
             badge: bestTreasuryRwa.issuer,
-            label: bestTreasuryRwa.spotVenues[0] || "美债 RWA",
             rating: getRwaRating(bestTreasuryRwa),
             url:
               bestTreasuryRwa.subscribeLinks?.[0]?.url ||
@@ -205,14 +221,13 @@ export function EarnDashboard({
         ? {
             rate: bestEtf.return1Y,
             symbol: bestEtf.symbol,
-            badge: "Binance 精选 ETF",
-            label: bestEtf.category,
+            badge: "Binance ETF",
             rating: getEtfRating(bestEtf),
             url: bestEtf.sourceUrl,
           }
         : null,
     };
-  }, [products, tradfi, rateMode, matrixFlexibleOnly]);
+  }, [products, tradfi, rateMode, matrixFlexibleOnly, t]);
 
   const hiddenNonCoreCount = useMemo(() => {
     const exSet = new Set(selectedExchanges);
@@ -226,7 +241,6 @@ export function EarnDashboard({
     return count;
   }, [products, selectedExchanges, hideSoldOut, productType]);
 
-  // Filtered & sorted full table
   const filteredProducts = useMemo(() => {
     const q = search.trim().toUpperCase();
     const exSet = new Set(selectedExchanges);
@@ -235,7 +249,6 @@ export function EarnDashboard({
       if (!exSet.has(p.exchange)) return false;
       if (hideSoldOut && p.status === "sold_out") return false;
       if (productType !== "all" && p.productType !== productType) return false;
-      // When user explicitly types a search query, search across all assets so nothing is missed
       if (!q) {
         if (assetGroup === "core" && !isCoreAsset(p.asset)) return false;
         if (assetGroup === "stable" && !STABLECOINS.has(p.asset)) return false;
@@ -276,7 +289,7 @@ export function EarnDashboard({
   const toggleExchange = (ex: ExchangeId) => {
     setSelectedExchanges((prev) => {
       if (prev.includes(ex)) {
-        if (prev.length === 1) return prev; // keep at least one
+        if (prev.length === 1) return prev;
         return prev.filter((item) => item !== ex);
       }
       return [...prev, ex];
@@ -294,12 +307,69 @@ export function EarnDashboard({
   };
 
   const formattedUpdatedAt = data?.updatedAt
-    ? new Date(data.updatedAt).toLocaleTimeString("zh-CN", {
+    ? new Date(data.updatedAt).toLocaleTimeString(intlLocale, {
         hour: "2-digit",
         minute: "2-digit",
         second: "2-digit",
       })
     : "--:--:--";
+
+  const renderCryptoKpiCard = (card: (typeof highlights.cryptoCards)[number]) => {
+    const prod = card.product;
+    const rate = prod
+      ? rateMode === "base"
+        ? prod.baseApr
+        : prod.apr
+      : null;
+
+    return (
+      <div
+        key={card.title}
+        onClick={() => prod && setSelectedAsset(prod.asset)}
+        className={`rounded-2xl border bg-gradient-to-br p-4 transition-transform hover:-translate-y-0.5 ${
+          prod ? "cursor-pointer" : ""
+        } ${card.accent}`}
+      >
+        <div className="flex items-center justify-between text-xs text-slate-300">
+          <span>{card.title}</span>
+          <Sparkles className="h-3.5 w-3.5 text-emerald-300/80" />
+        </div>
+
+        {loading ? (
+          <div className="mt-3 h-10 w-28 animate-pulse rounded-lg bg-slate-800/80" />
+        ) : prod && rate !== null ? (
+          <>
+            <div className="mt-2.5 flex items-baseline gap-2 tabular-nums">
+              <span className="text-3xl font-bold tracking-tight text-white">
+                {rate.toFixed(2)}%
+              </span>
+              <span className="text-xs font-medium text-slate-300">
+                {prod.asset}
+              </span>
+            </div>
+            <div className="mt-3 flex items-center justify-between gap-2">
+              <div className="flex items-center gap-1.5">
+                <ExchangeBadge exchange={prod.exchange} size="sm" />
+                <RatingBadge rating={getEarnProductRating(prod)} size="xs" />
+              </div>
+              <a
+                href={prod.sourceUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={(e) => e.stopPropagation()}
+                className="inline-flex items-center gap-1 text-[11px] font-medium text-emerald-300 hover:text-emerald-200"
+              >
+                {t.subscribe}
+                <ExternalLink className="h-3 w-3" />
+              </a>
+            </div>
+          </>
+        ) : (
+          <div className="mt-4 text-sm text-slate-500">{t.noData}</div>
+        )}
+      </div>
+    );
+  };
 
   return (
     <div className="min-h-screen flex flex-col">
@@ -316,16 +386,39 @@ export function EarnDashboard({
                   EarnRadar
                 </h1>
                 <span className="rounded-full bg-emerald-500/15 border border-emerald-500/30 px-2 py-0.5 text-[10px] font-semibold text-emerald-300 uppercase tracking-wider">
-                  Live
+                  {t.liveBadge}
                 </span>
               </div>
               <p className="text-[11px] text-slate-400 hidden sm:block">
-                Binance · OKX · Bybit · Gate.io 实时理财收益聚合看板
+                {t.brandSubtitle}
               </p>
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5">
+          <div className="flex flex-wrap items-center gap-2">
+            {/* Language switcher: 中文 / EN / FR */}
+            <div
+              className="inline-flex items-center rounded-xl border border-slate-800 bg-slate-900/90 p-1 text-xs"
+              role="group"
+              aria-label="Language"
+            >
+              <Globe className="h-3.5 w-3.5 text-slate-400 mx-1.5 hidden sm:block" />
+              {LOCALES.map((item) => (
+                <button
+                  key={item.code}
+                  type="button"
+                  onClick={() => setLocale(item.code)}
+                  className={`rounded-lg px-2 py-1 font-medium transition-colors cursor-pointer ${
+                    locale === item.code
+                      ? "bg-cyan-500/20 text-cyan-300"
+                      : "text-slate-400 hover:text-slate-200"
+                  }`}
+                >
+                  {item.label}
+                </button>
+              ))}
+            </div>
+
             {/* Rate mode switcher */}
             <div className="inline-flex rounded-xl border border-slate-800 bg-slate-900/90 p-1 text-xs">
               <button
@@ -340,7 +433,7 @@ export function EarnDashboard({
                     : "text-slate-400 hover:text-slate-200"
                 }`}
               >
-                基础年化
+                {t.rateBase}
               </button>
               <button
                 type="button"
@@ -354,7 +447,7 @@ export function EarnDashboard({
                     : "text-slate-400 hover:text-slate-200"
                 }`}
               >
-                最高阶梯
+                {t.rateMax}
               </button>
             </div>
 
@@ -367,10 +460,10 @@ export function EarnDashboard({
                   ? "border-cyan-500/30 bg-cyan-500/10 text-cyan-300"
                   : "border-slate-800 bg-slate-900/80 text-slate-400"
               }`}
-              title="切换自动刷新"
+              title={t.toggleAutoRefresh}
             >
               <Clock className="h-3.5 w-3.5" />
-              {autoRefresh ? `${countdown}s` : "已暂停"}
+              {autoRefresh ? `${countdown}s` : t.paused}
             </button>
 
             {/* Manual refresh */}
@@ -383,7 +476,7 @@ export function EarnDashboard({
               <RefreshCw
                 className={`h-3.5 w-3.5 ${refreshing ? "animate-spin" : ""}`}
               />
-              立即刷新
+              {t.refreshNow}
             </button>
           </div>
         </div>
@@ -395,13 +488,13 @@ export function EarnDashboard({
           <div className="flex flex-wrap items-center gap-2.5">
             <span className="inline-flex items-center gap-1.5 text-slate-400 font-medium mr-1">
               <Activity className="h-3.5 w-3.5 text-emerald-400" />
-              数据源状态
+              {t.dataSources}
             </span>
             {(data?.exchanges ?? []).map((ex) => (
               <div
                 key={ex.exchange}
                 className="inline-flex items-center gap-1.5 rounded-lg border border-slate-800 bg-slate-950/60 px-2.5 py-1 tabular-nums"
-                title={ex.error || `上次拉取耗时 ${ex.latencyMs}ms`}
+                title={ex.error || `${ex.latencyMs}ms`}
               >
                 {ex.ok ? (
                   <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400" />
@@ -410,8 +503,12 @@ export function EarnDashboard({
                 )}
                 <span className="font-medium text-slate-200">{ex.name}</span>
                 <RatingBadge rating={EXCHANGE_RATINGS[ex.exchange]} size="xs" />
-                <span className="text-slate-400">{ex.count}项</span>
-                <span className="text-[10px] text-slate-500">{ex.latencyMs}ms</span>
+                <span className="text-slate-400">
+                  {ex.count} {t.itemsUnit}
+                </span>
+                <span className="text-[10px] text-slate-500">
+                  {ex.latencyMs}ms
+                </span>
               </div>
             ))}
             <button
@@ -419,7 +516,7 @@ export function EarnDashboard({
               onClick={() => setShowRatingLegend((v) => !v)}
               className="inline-flex items-center gap-1 rounded-lg border border-slate-700/80 bg-slate-900/80 px-2.5 py-1 text-[11px] text-slate-300 hover:border-cyan-500/40 hover:text-cyan-300 transition-colors cursor-pointer"
             >
-              评级说明
+              {t.ratingLegendBtn}
               {showRatingLegend ? (
                 <ChevronUp className="h-3 w-3" />
               ) : (
@@ -428,7 +525,7 @@ export function EarnDashboard({
             </button>
             <div
               className="inline-flex items-center gap-1.5 rounded-lg border border-indigo-500/30 bg-indigo-500/10 px-2.5 py-1 text-[11px] text-indigo-200"
-              title="BIT.com（原 Matrixport）美债 STBT 已实时接入下方美元现金管理专区；Balance+ 活期与定期固收需登录官网查看实时报价"
+              title={t.bitcomTooltip}
             >
               <span className="font-semibold text-indigo-300">BIT.com</span>
               <a
@@ -447,7 +544,7 @@ export function EarnDashboard({
                 rel="noopener noreferrer"
                 className="inline-flex items-center gap-0.5 underline decoration-indigo-400/50 underline-offset-2 hover:text-white"
               >
-                定期
+                {t.bitcomFixedLabel}
                 <ExternalLink className="h-2.5 w-2.5" />
               </a>
             </div>
@@ -455,17 +552,26 @@ export function EarnDashboard({
 
           <div className="flex items-center gap-3 text-slate-400 tabular-nums">
             <span>
-              共 <strong className="text-slate-200">{data?.totalProducts ?? 0}</strong> 个产品 ·{" "}
-              <strong className="text-slate-200">{data?.uniqueAssets ?? 0}</strong> 币种
+              {t.totalPrefix}{" "}
+              <strong className="text-slate-200">
+                {data?.totalProducts ?? 0}
+              </strong>{" "}
+              {t.productsUnit} ·{" "}
+              <strong className="text-slate-200">
+                {data?.uniqueAssets ?? 0}
+              </strong>{" "}
+              {t.assetsUnit}
             </span>
             <span className="text-slate-600">|</span>
-            <span>更新于 {formattedUpdatedAt}</span>
+            <span>
+              {t.updatedAt} {formattedUpdatedAt}
+            </span>
           </div>
         </section>
 
         {showRatingLegend && (
           <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 rounded-2xl border border-slate-800/80 bg-slate-900/55 p-4 text-xs">
-            {RATING_LEGEND.map((item) => (
+            {ratingLegend.map((item) => (
               <div
                 key={item.grade}
                 className="rounded-xl border border-slate-800/80 bg-slate-950/50 p-3 space-y-1.5"
@@ -476,7 +582,9 @@ export function EarnDashboard({
                   >
                     {item.grade}
                   </span>
-                  <span className="font-medium text-slate-200">{item.risk}</span>
+                  <span className="font-medium text-slate-200">
+                    {item.risk}
+                  </span>
                 </div>
                 <p className="text-[11px] text-slate-400 leading-relaxed">
                   {item.desc}
@@ -488,76 +596,20 @@ export function EarnDashboard({
 
         {error && (
           <div className="rounded-xl border border-rose-500/35 bg-rose-500/10 px-4 py-3 text-sm text-rose-200">
-            实时拉取遇到错误：{error}（可点击右上角「立即刷新」重试）
+            {t.fetchErrorPrefix}
+            {error}
+            {t.fetchErrorRetry}
           </div>
         )}
 
         {/* KPI Highlight Cards */}
         <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          {highlights.cryptoCards.slice(0, 1).map((card) => {
-            const prod = card.product;
-            const rate = prod
-              ? rateMode === "base"
-                ? prod.baseApr
-                : prod.apr
-              : null;
-
-            return (
-              <div
-                key={card.title}
-                onClick={() => prod && setSelectedAsset(prod.asset)}
-                className={`rounded-2xl border bg-gradient-to-br p-4 transition-transform hover:-translate-y-0.5 ${
-                  prod ? "cursor-pointer" : ""
-                } ${card.accent}`}
-              >
-                <div className="flex items-center justify-between text-xs text-slate-300">
-                  <span>{card.title}</span>
-                  <Sparkles className="h-3.5 w-3.5 text-emerald-300/80" />
-                </div>
-
-                {loading ? (
-                  <div className="mt-3 h-10 w-28 animate-pulse rounded-lg bg-slate-800/80" />
-                ) : prod && rate !== null ? (
-                  <>
-                    <div className="mt-2.5 flex items-baseline gap-2 tabular-nums">
-                      <span className="text-3xl font-bold tracking-tight text-white">
-                        {rate.toFixed(2)}%
-                      </span>
-                      <span className="text-xs font-medium text-slate-300">
-                        {prod.asset}
-                      </span>
-                    </div>
-                    <div className="mt-3 flex items-center justify-between gap-2">
-                      <div className="flex items-center gap-1.5">
-                        <ExchangeBadge exchange={prod.exchange} size="sm" />
-                        <RatingBadge
-                          rating={getEarnProductRating(prod)}
-                          size="xs"
-                        />
-                      </div>
-                      <a
-                        href={prod.sourceUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        onClick={(e) => e.stopPropagation()}
-                        className="inline-flex items-center gap-1 text-[11px] font-medium text-emerald-300 hover:text-emerald-200"
-                      >
-                        去认购
-                        <ExternalLink className="h-3 w-3" />
-                      </a>
-                    </div>
-                  </>
-                ) : (
-                  <div className="mt-4 text-sm text-slate-500">暂无数据</div>
-                )}
-              </div>
-            );
-          })}
+          {renderCryptoKpiCard(highlights.cryptoCards[0])}
 
           {/* US Treasury ETF / RWA USD Highlight Card */}
           <div className="rounded-2xl border bg-gradient-to-br from-amber-500/20 to-yellow-500/5 border-amber-500/35 p-4">
             <div className="flex items-center justify-between text-xs text-amber-200">
-              <span>最优美债 ETF / RWA 美元</span>
+              <span>{t.kpiBestTreasury}</span>
               <Landmark className="h-3.5 w-3.5 text-amber-300" />
             </div>
             {highlights.treasuryCard ? (
@@ -586,83 +638,29 @@ export function EarnDashboard({
                     rel="noopener noreferrer"
                     className="inline-flex items-center gap-1 text-[11px] font-medium text-amber-300 hover:text-amber-200 shrink-0"
                   >
-                    去认购
+                    {t.subscribe}
                     <ExternalLink className="h-3 w-3" />
                   </a>
                 </div>
               </>
             ) : (
-              <div className="mt-4 text-sm text-slate-500">加载中...</div>
+              <div className="mt-4 text-sm text-slate-500">{t.loading}</div>
             )}
           </div>
 
-          {highlights.cryptoCards.slice(1).map((card) => {
-            const prod = card.product;
-            const rate = prod
-              ? rateMode === "base"
-                ? prod.baseApr
-                : prod.apr
-              : null;
-
-            return (
-              <div
-                key={card.title}
-                onClick={() => prod && setSelectedAsset(prod.asset)}
-                className={`rounded-2xl border bg-gradient-to-br p-4 transition-transform hover:-translate-y-0.5 ${
-                  prod ? "cursor-pointer" : ""
-                } ${card.accent}`}
-              >
-                <div className="flex items-center justify-between text-xs text-slate-300">
-                  <span>{card.title}</span>
-                  <Sparkles className="h-3.5 w-3.5 text-emerald-300/80" />
-                </div>
-
-                {loading ? (
-                  <div className="mt-3 h-10 w-28 animate-pulse rounded-lg bg-slate-800/80" />
-                ) : prod && rate !== null ? (
-                  <>
-                    <div className="mt-2.5 flex items-baseline gap-2 tabular-nums">
-                      <span className="text-3xl font-bold tracking-tight text-white">
-                        {rate.toFixed(2)}%
-                      </span>
-                      <span className="text-xs font-medium text-slate-300">
-                        {prod.asset}
-                      </span>
-                    </div>
-                    <div className="mt-3 flex items-center justify-between gap-2">
-                      <div className="flex items-center gap-1.5">
-                        <ExchangeBadge exchange={prod.exchange} size="sm" />
-                        <RatingBadge
-                          rating={getEarnProductRating(prod)}
-                          size="xs"
-                        />
-                      </div>
-                      <a
-                        href={prod.sourceUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        onClick={(e) => e.stopPropagation()}
-                        className="inline-flex items-center gap-1 text-[11px] font-medium text-emerald-300 hover:text-emerald-200"
-                      >
-                        去认购
-                        <ExternalLink className="h-3 w-3" />
-                      </a>
-                    </div>
-                  </>
-                ) : (
-                  <div className="mt-4 text-sm text-slate-500">暂无数据</div>
-                )}
-              </div>
-            );
-          })}
+          {renderCryptoKpiCard(highlights.cryptoCards[1])}
+          {renderCryptoKpiCard(highlights.cryptoCards[2])}
         </section>
 
         {/* Scope toggle + Cross-Exchange Comparison Matrix */}
         <div className="flex flex-col gap-3">
           <div className="flex flex-wrap items-center justify-between gap-2 px-1">
             <div className="text-xs text-slate-400">
-              提示：<strong className="text-slate-200">基础年化</strong> 过滤小额加息噱头，适合真实资金对比；
-              <strong className="text-slate-200"> 最高阶梯</strong> 展示含小额加息的最高标称年化。
+              {t.hintPrefix}
+              <strong className="text-slate-200">{t.hintBaseTitle}</strong>
+              {t.hintBaseDesc}
+              <strong className="text-slate-200">{t.hintMaxTitle}</strong>
+              {t.hintMaxDesc}
             </div>
             <label className="inline-flex items-center gap-2 text-xs text-slate-300 cursor-pointer select-none">
               <input
@@ -671,7 +669,7 @@ export function EarnDashboard({
                 onChange={(e) => setMatrixFlexibleOnly(e.target.checked)}
                 className="rounded border-slate-700 bg-slate-950 text-emerald-500 focus:ring-emerald-500/40"
               />
-              KPI 与矩阵仅对比活期产品
+              {t.matrixFlexibleOnly}
             </label>
           </div>
 
@@ -683,13 +681,16 @@ export function EarnDashboard({
           />
         </div>
 
-        {/* TradFi Short-Term US Treasury & Cash Management ETFs */}
+        {/* TradFi Short-Term US Treasury & Cash Management ETFs + RWA */}
         <TradFiCashSection
           tradfi={tradfi}
           bestCryptoUsdtApr={bestCryptoUsdtFlex?.baseApr ?? null}
           bestCryptoUsdtExchange={
             bestCryptoUsdtFlex
-              ? `${EXCHANGE_META[bestCryptoUsdtFlex.exchange].name} ${bestCryptoUsdtFlex.categoryLabel}`
+              ? `${EXCHANGE_META[bestCryptoUsdtFlex.exchange].name} ${localizeCategoryLabel(
+                  bestCryptoUsdtFlex.categoryLabel,
+                  locale
+                )}`
               : undefined
           }
         />
@@ -708,14 +709,10 @@ export function EarnDashboard({
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <h2 className="text-base font-semibold text-white">
-                  全市场实时 Earn 收益排行榜
+                  {t.boardTitle}
                 </h2>
                 <p className="text-xs text-slate-400 mt-0.5">
-                  共筛选出{" "}
-                  <span className="text-slate-200 font-semibold tabular-nums">
-                    {filteredProducts.length}
-                  </span>{" "}
-                  个产品，点击任意行可查看跨所明细与历史曲线
+                  {t.boardSubtitle(filteredProducts.length)}
                 </p>
               </div>
 
@@ -729,7 +726,7 @@ export function EarnDashboard({
                     setSearch(e.target.value);
                     setVisibleCount(40);
                   }}
-                  placeholder="搜索币种，如 USDT、BTC、SOL..."
+                  placeholder={t.searchPlaceholder}
                   className="w-full rounded-xl border border-slate-700/80 bg-slate-950/75 pl-9 pr-3 py-2 text-xs text-white placeholder:text-slate-500 focus:border-emerald-500/60 focus:outline-none"
                 />
               </div>
@@ -741,10 +738,10 @@ export function EarnDashboard({
               <div className="inline-flex flex-wrap rounded-xl border border-slate-800 bg-slate-950/70 p-1">
                 {(
                   [
-                    ["core", "核心关注（稳定币 / BTC / ETH）"],
-                    ["stable", "仅稳定币"],
-                    ["btc_eth", "仅 BTC / ETH"],
-                    ["all", `展开全部币种 (+${hiddenNonCoreCount})`],
+                    ["core", t.filterCore],
+                    ["stable", t.filterStable],
+                    ["btc_eth", t.filterBtcEth],
+                    ["all", t.filterAll(hiddenNonCoreCount)],
                   ] as const
                 ).map(([key, label]) => (
                   <button
@@ -769,10 +766,10 @@ export function EarnDashboard({
               <div className="inline-flex rounded-xl border border-slate-800 bg-slate-950/70 p-1">
                 {(
                   [
-                    ["all", "全部期限"],
-                    ["flexible", "活期"],
-                    ["locked", "定期"],
-                    ["onchain", "链上质押"],
+                    ["all", t.typeAll],
+                    ["flexible", t.typeFlexible],
+                    ["locked", t.typeLocked],
+                    ["onchain", t.typeOnchain],
                   ] as const
                 ).map(([key, label]) => (
                   <button
@@ -829,7 +826,7 @@ export function EarnDashboard({
                   onChange={(e) => setHideSoldOut(e.target.checked)}
                   className="rounded border-slate-700 bg-slate-950 text-emerald-500"
                 />
-                隐藏已售罄
+                {t.hideSoldOut}
               </label>
             </div>
           </div>
@@ -845,20 +842,20 @@ export function EarnDashboard({
                       onClick={() => toggleSort("asset")}
                       className="inline-flex items-center gap-1 hover:text-white"
                     >
-                      币种
+                      {t.colAsset}
                       <ArrowDownUp className="h-3 w-3" />
                     </button>
                   </th>
-                  <th className="py-3 px-3 font-medium">交易所</th>
-                  <th className="py-3 px-3 font-medium">评级</th>
-                  <th className="py-3 px-3 font-medium">产品类型</th>
+                  <th className="py-3 px-3 font-medium">{t.colExchange}</th>
+                  <th className="py-3 px-3 font-medium">{t.colRating}</th>
+                  <th className="py-3 px-3 font-medium">{t.colProductType}</th>
                   <th className="py-3 px-3 font-medium text-right">
                     <button
                       type="button"
                       onClick={() => toggleSort("baseApr")}
                       className="inline-flex items-center gap-1 hover:text-white"
                     >
-                      基础年化
+                      {t.colBaseApr}
                       <ArrowDownUp className="h-3 w-3" />
                     </button>
                   </th>
@@ -868,7 +865,7 @@ export function EarnDashboard({
                       onClick={() => toggleSort("apr")}
                       className="inline-flex items-center gap-1 hover:text-white"
                     >
-                      最高年化
+                      {t.colMaxApr}
                       <ArrowDownUp className="h-3 w-3" />
                     </button>
                   </th>
@@ -878,14 +875,16 @@ export function EarnDashboard({
                       onClick={() => toggleSort("duration")}
                       className="inline-flex items-center gap-1 hover:text-white"
                     >
-                      起息 / 流动性
+                      {t.colAccrualLiquidity}
                       <ArrowDownUp className="h-3 w-3" />
                     </button>
                   </th>
                   <th className="py-3 px-3 font-medium hidden xl:table-cell">
-                    备注 / 阶梯说明
+                    {t.colNotes}
                   </th>
-                  <th className="py-3 pl-3 pr-5 font-medium text-right">认购</th>
+                  <th className="py-3 pl-3 pr-5 font-medium text-right">
+                    {t.colAction}
+                  </th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-800/60 text-sm">
@@ -903,7 +902,7 @@ export function EarnDashboard({
                       colSpan={9}
                       className="py-12 text-center text-sm text-slate-400"
                     >
-                      没有匹配条件的 Earn 产品，试试清空搜索词或放宽筛选条件。
+                      {t.emptyTable}
                     </td>
                   </tr>
                 ) : (
@@ -918,12 +917,12 @@ export function EarnDashboard({
                           <span>{p.asset}</span>
                           {STABLECOINS.has(p.asset) && (
                             <span className="rounded bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-medium text-emerald-300">
-                              稳定币
+                              {t.stableTag}
                             </span>
                           )}
                           {p.status === "sold_out" && (
                             <span className="rounded bg-rose-500/15 px-1.5 py-0.5 text-[10px] font-medium text-rose-300">
-                              售罄
+                              {t.soldOutTag}
                             </span>
                           )}
                         </div>
@@ -941,7 +940,7 @@ export function EarnDashboard({
                       </td>
 
                       <td className="py-3.5 px-3 text-xs text-slate-300 whitespace-nowrap">
-                        {p.categoryLabel}
+                        {localizeCategoryLabel(p.categoryLabel, locale)}
                       </td>
 
                       <td className="py-3.5 px-3 text-right font-semibold tabular-nums whitespace-nowrap">
@@ -986,16 +985,19 @@ export function EarnDashboard({
                                 : "bg-rose-500/10 text-rose-300 border-rose-500/25"
                             }`}
                           >
-                            {p.liquidity}
+                            {localizeLiquidity(p.liquidity, locale)}
                           </span>
                           <span className="text-[10px] text-slate-400">
-                            {p.accrualStart}
+                            {localizeAccrual(p.accrualStart, locale)}
                           </span>
                         </div>
                       </td>
 
                       <td className="py-3.5 px-3 text-xs text-slate-400 max-w-xs truncate hidden xl:table-cell">
-                        {p.extraNote || (p.minAmount ? `起投 ${p.minAmount} ${p.asset}` : "—")}
+                        {localizeExtraNote(p.extraNote, locale) ||
+                          (p.minAmount
+                            ? `${t.minAmountPrefix} ${p.minAmount} ${p.asset}`
+                            : "—")}
                       </td>
 
                       <td
@@ -1008,7 +1010,7 @@ export function EarnDashboard({
                           rel="noopener noreferrer"
                           className="inline-flex items-center gap-1 rounded-lg border border-emerald-500/35 bg-emerald-500/10 px-2.5 py-1 text-xs font-medium text-emerald-300 hover:bg-emerald-500/20 hover:text-white transition-colors"
                         >
-                          去认购
+                          {t.subscribe}
                           <ExternalLink className="h-3 w-3" />
                         </a>
                       </td>
@@ -1026,7 +1028,7 @@ export function EarnDashboard({
                 onClick={() => setVisibleCount((c) => c + 60)}
                 className="rounded-xl border border-slate-700 bg-slate-800/80 px-5 py-2 text-xs font-medium text-slate-200 hover:border-emerald-500/50 hover:text-emerald-300 transition-colors"
               >
-                加载更多（剩余 {filteredProducts.length - visibleCount} 条）
+                {t.loadMore(filteredProducts.length - visibleCount)}
               </button>
             </div>
           )}
@@ -1042,7 +1044,7 @@ export function EarnDashboard({
                 className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1 text-xs font-medium text-slate-400 hover:bg-slate-800/80 hover:text-slate-200 transition-colors cursor-pointer"
               >
                 <ChevronDown className="h-3.5 w-3.5" />
-                已默认折叠其余 {hiddenNonCoreCount} 个非核心币种产品 · 点击展开全市场
+                {t.collapsedBarExpand(hiddenNonCoreCount)}
               </button>
             </div>
           )}
@@ -1058,7 +1060,7 @@ export function EarnDashboard({
                 className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1 text-xs font-medium text-slate-400 hover:bg-slate-800/80 hover:text-slate-200 transition-colors cursor-pointer"
               >
                 <ChevronUp className="h-3.5 w-3.5" />
-                收起其他币种（恢复仅看稳定币 / BTC / ETH）
+                {t.collapsedBarCollapse}
               </button>
             </div>
           )}
@@ -1068,10 +1070,8 @@ export function EarnDashboard({
       {/* Footer */}
       <footer className="border-t border-slate-800/70 py-6 mt-8">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 flex flex-wrap items-center justify-between gap-3 text-xs text-slate-500">
-          <p>
-            EarnRadar · 数据直连 Binance / OKX / Bybit / Gate.io 公开实时接口，仅供行情对比参考，不构成投资建议。
-          </p>
-          <p>利率随借贷供需实时波动，申购前请以各交易所官网实际页面为准。</p>
+          <p>{t.footerLeft}</p>
+          <p>{t.footerRight}</p>
         </div>
       </footer>
 
