@@ -1148,3 +1148,187 @@ export function getRatingLegend(locale: Locale) {
     },
   ];
 }
+
+export interface ProductClassMeta {
+  code:
+    | "yield_stablecoin"
+    | "tokenized_mmf"
+    | "treasury_etf"
+    | "short_bond_etf"
+    | "synthetic_yield";
+  label: string;
+  shortLabel: string;
+  description: string;
+  badgeClass: string;
+}
+
+export function getUsdProductClassMeta(
+  code: ProductClassMeta["code"],
+  locale: Locale
+): ProductClassMeta {
+  const table: Record<
+    ProductClassMeta["code"],
+    {
+      zh: [string, string, string];
+      en: [string, string, string];
+      fr: [string, string, string];
+      badgeClass: string;
+    }
+  > = {
+    yield_stablecoin: {
+      zh: [
+        "生息稳定币",
+        "生息稳定币",
+        "持币自动派息或净值每日递增，像普通稳定币一样 7×24h 自由流通（如 USDG / USDY / sUSDS）",
+      ],
+      en: [
+        "Yield-Bearing Stablecoin",
+        "Yield Stablecoin",
+        "Holds or accrues yield directly in-token with 24/7 liquid transferability (e.g. USDG / USDY / sUSDS)",
+      ],
+      fr: [
+        "Stablecoin rémunéré",
+        "Stablecoin rémunéré",
+        "Génère des intérêts directement par détention ou croissance de VL, transférable 24/7 (USDG / USDY / sUSDS)",
+      ],
+      badgeClass: "bg-cyan-500/15 text-cyan-300 border-cyan-500/35",
+    },
+    tokenized_mmf: {
+      zh: [
+        "申购型 MMF 货币基金代币",
+        "申购型 MMF",
+        "合规货币市场基金（MMF）份额上链，底层 100% 短期美债与逆回购，通常需 KYC/白名单申购赎回（如 BUIDL / STBT / USYC / OUSG）",
+      ],
+      en: [
+        "Tokenized MMF (Subscribable)",
+        "MMF Token",
+        "On-chain shares of regulated Treasury Money Market Funds (100% T-Bills & repo), subscribed/redeemed via issuer or whitelist",
+      ],
+      fr: [
+        "Fonds monétaire tokenisé (MMF)",
+        "Token MMF",
+        "Parts on-chain de fonds monétaires régulés (100% Bons du Trésor US & repo), souscription/rachat via émetteur",
+      ],
+      badgeClass: "bg-violet-500/15 text-violet-300 border-violet-500/35",
+    },
+    treasury_etf: {
+      zh: [
+        "场内纯美债 ETF",
+        "美债 ETF",
+        "美国 SEC 注册场内 ETF，底层为 0–12 个月美国国库券、浮息美债或箱式期权短债（如 SGOV / BIL / SHV / USFR / BOXX）",
+      ],
+      en: [
+        "US Treasury ETF (Listed)",
+        "Treasury ETF",
+        "SEC-registered exchange-traded funds holding short-term US T-Bills, FRNs, or box-spread equivalents",
+      ],
+      fr: [
+        "ETF Bons du Trésor US (coté)",
+        "ETF Trésor US",
+        "ETF cotés régulés SEC investis en Bons du Trésor US court terme, FRN ou équivalent Box Spread",
+      ],
+      badgeClass: "bg-amber-500/15 text-amber-300 border-amber-500/35",
+    },
+    short_bond_etf: {
+      zh: [
+        "超短信用债 / 现金增强 ETF",
+        "超短债 ETF",
+        "主动管理超短期投资级债券 ETF，配置高评级企业短债与商票，收益略高于纯国债（如 MINT / JPST / ICSH）",
+      ],
+      en: [
+        "Ultra-Short Bond ETF",
+        "Short Bond ETF",
+        "Actively managed investment-grade ultra-short bond ETFs with corporate paper & slightly higher yield",
+      ],
+      fr: [
+        "ETF Oblig. ultra-courtes (IG)",
+        "ETF Oblig. courtes",
+        "ETF actifs d'obligations Investment Grade ultra-courtes offrant un léger supplément de rendement",
+      ],
+      badgeClass: "bg-sky-500/15 text-sky-300 border-sky-500/35",
+    },
+    synthetic_yield: {
+      zh: [
+        "合成对冲生息美元（非美债）",
+        "合成对冲美元",
+        "非美债资产，依靠加密现货多头 + 永续合约空头资金费率套利产生收益（如 Ethena sUSDe）",
+      ],
+      en: [
+        "Synthetic Yield USD (Non-Treasury)",
+        "Synthetic USD",
+        "Non-Treasury crypto delta-neutral funding-rate yield token (e.g. Ethena sUSDe)",
+      ],
+      fr: [
+        "USD synthétique (Hors Trésor)",
+        "USD synthétique",
+        "Stratégie crypto delta-neutre sur taux de financement perpétuels, non adossée au Trésor (ex. sUSDe)",
+      ],
+      badgeClass: "bg-rose-500/15 text-rose-300 border-rose-500/35",
+    },
+  };
+
+  const entry = table[code];
+  const [label, shortLabel, description] = entry[locale];
+  return {
+    code,
+    label,
+    shortLabel,
+    description,
+    badgeClass: entry.badgeClass,
+  };
+}
+
+export function getCexEarnClassMeta(
+  productType: "flexible" | "locked" | "onchain",
+  locale: Locale
+): { label: string; badgeClass: string; tooltip: string } {
+  if (productType === "flexible") {
+    return {
+      label:
+        locale === "zh"
+          ? "活期借贷"
+          : locale === "en"
+          ? "CEX Flexible"
+          : "Flexible CEX",
+      badgeClass: "bg-emerald-500/10 text-emerald-300 border-emerald-500/25",
+      tooltip:
+        locale === "zh"
+          ? "交易所活期理财：底层撮合杠杆借币需求，支持随时申赎"
+          : locale === "en"
+          ? "Exchange flexible lending pool matched with margin borrowers; instant redemption"
+          : "Prêt flexible sur plateforme adossé à la demande sur marge ; retrait instantané",
+    };
+  }
+  if (productType === "locked") {
+    return {
+      label:
+        locale === "zh"
+          ? "定期锁仓"
+          : locale === "en"
+          ? "Fixed Lockup"
+          : "Bloqué fixe",
+      badgeClass: "bg-sky-500/10 text-sky-300 border-sky-500/25",
+      tooltip:
+        locale === "zh"
+          ? "交易所定期锁仓产品：锁定固定天数获取较高年化"
+          : locale === "en"
+          ? "Fixed-term locked deposit earning higher APR over a set duration"
+          : "Dépôt bloqué à terme fixe offrant un rendement supérieur sur durée définie",
+    };
+  }
+  return {
+    label:
+      locale === "zh"
+        ? "链上代投"
+        : locale === "en"
+        ? "On-Chain Vault"
+        : "Vault On-Chain",
+    badgeClass: "bg-violet-500/10 text-violet-300 border-violet-500/25",
+    tooltip:
+      locale === "zh"
+        ? "交易所代理申购的链上质押或 DeFi 收益协议"
+        : locale === "en"
+        ? "Exchange-routed on-chain staking or DeFi yield strategy"
+        : "Staking on-chain ou protocole DeFi accessible via la plateforme",
+  };
+}

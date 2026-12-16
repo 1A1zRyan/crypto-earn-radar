@@ -2,22 +2,27 @@
 
 import { useMemo, useState } from "react";
 import {
-  Building2,
   Coins,
   ExternalLink,
   Landmark,
+  Layers,
   ShieldCheck,
   TrendingUp,
 } from "lucide-react";
-import { RwaYieldItem, TradFiApiResponse, TradFiEtfItem } from "@/lib/tradfi";
+import {
+  RwaYieldItem,
+  TradFiApiResponse,
+  TradFiEtfItem,
+  UsdProductCategory,
+} from "@/lib/tradfi";
 import { getEtfRating, getRwaRating } from "@/lib/ratings";
 import {
+  getUsdProductClassMeta,
   localizeAccrual,
   localizeEtfCategory,
   localizeEtfSummary,
   localizeLiquidity,
   localizePayoutFreq,
-  localizeRwaRiskTag,
   localizeRwaSummary,
   localizeSubscribeLabel,
   localizeVenue,
@@ -31,7 +36,7 @@ interface TradFiCashSectionProps {
   bestCryptoUsdtExchange?: string;
 }
 
-type RouteTab = "all" | "etf" | "cex_rwa" | "onchain_rwa";
+type CategoryFilter = "all" | UsdProductCategory;
 
 function formatTvl(tvl: number | null): string {
   if (tvl === null || !Number.isFinite(tvl)) return "—";
@@ -46,18 +51,30 @@ export function TradFiCashSection({
   bestCryptoUsdtExchange,
 }: TradFiCashSectionProps) {
   const { locale, t } = useI18n();
-  const [routeTab, setRouteTab] = useState<RouteTab>("all");
+  const [categoryFilter, setCategoryFilter] = useState<CategoryFilter>("all");
 
   const etfs = useMemo(() => tradfi?.etfs ?? [], [tradfi]);
   const rwaProducts = useMemo(() => tradfi?.rwaProducts ?? [], [tradfi]);
 
-  const cexRwa = useMemo(
-    () => rwaProducts.filter((r) => r.route === "cex_yield_dollar"),
+  const yieldStablecoins = useMemo(
+    () => rwaProducts.filter((r) => r.productClass === "yield_stablecoin"),
     [rwaProducts]
   );
-  const onchainRwa = useMemo(
-    () => rwaProducts.filter((r) => r.route === "onchain_rwa"),
+  const tokenizedMmfs = useMemo(
+    () => rwaProducts.filter((r) => r.productClass === "tokenized_mmf"),
     [rwaProducts]
+  );
+  const syntheticYields = useMemo(
+    () => rwaProducts.filter((r) => r.productClass === "synthetic_yield"),
+    [rwaProducts]
+  );
+  const treasuryEtfs = useMemo(
+    () => etfs.filter((e) => e.productClass === "treasury_etf"),
+    [etfs]
+  );
+  const shortBondEtfs = useMemo(
+    () => etfs.filter((e) => e.productClass === "short_bond_etf"),
+    [etfs]
   );
 
   const sgov = etfs.find((e) => e.symbol === "SGOV") ?? etfs[0] ?? null;
@@ -78,7 +95,29 @@ export function TradFiCashSection({
       ? Number((bestUsdAlternative - bestCryptoUsdtApr).toFixed(2))
       : null;
 
-  function etfBadgeClass(cat: TradFiEtfItem["category"]): string {
+  const totalCount = etfs.length + rwaProducts.length;
+
+  const metaYieldStable = getUsdProductClassMeta("yield_stablecoin", locale);
+  const metaMmf = getUsdProductClassMeta("tokenized_mmf", locale);
+  const metaTreasuryEtf = getUsdProductClassMeta("treasury_etf", locale);
+  const metaShortBondEtf = getUsdProductClassMeta("short_bond_etf", locale);
+  const metaSynthetic = getUsdProductClassMeta("synthetic_yield", locale);
+
+  const allTabLabel =
+    locale === "zh"
+      ? `全部分类 (${totalCount})`
+      : locale === "en"
+      ? `All Categories (${totalCount})`
+      : `Toutes catégories (${totalCount})`;
+
+  const categoryHeadingPrefix =
+    locale === "zh"
+      ? "产品分类"
+      : locale === "en"
+      ? "Category"
+      : "Catégorie";
+
+  function etfSubBadgeClass(cat: TradFiEtfItem["category"]): string {
     switch (cat) {
       case "纯美债 T-Bills":
         return "bg-emerald-500/15 text-emerald-300 border-emerald-500/30";
@@ -91,38 +130,24 @@ export function TradFiCashSection({
     }
   }
 
-  function rwaRiskBadgeClass(item: RwaYieldItem): string {
-    if (!item.isTreasuryBacked) {
-      return "bg-rose-500/15 text-rose-300 border-rose-500/30";
-    }
-    if (item.riskTag === "去中心化储蓄") {
-      return "bg-cyan-500/15 text-cyan-300 border-cyan-500/30";
-    }
-    return "bg-emerald-500/15 text-emerald-300 border-emerald-500/30";
-  }
-
-  const showEtfs = routeTab === "all" || routeTab === "etf";
-  const showCexRwa = routeTab === "all" || routeTab === "cex_rwa";
-  const showOnchainRwa = routeTab === "all" || routeTab === "onchain_rwa";
-
-  const renderRwaTable = (
+  const renderRwaCategoryGroup = (
     items: RwaYieldItem[],
-    title: string,
-    subtitle: string,
-    badgeText: string,
-    badgeClass: string
+    meta: ReturnType<typeof getUsdProductClassMeta>
   ) => (
     <div className="border-t border-slate-800/80">
       <div className="flex flex-wrap items-center justify-between gap-2 bg-slate-950/35 px-5 py-3 border-b border-slate-800/60">
         <div className="flex flex-wrap items-center gap-2">
           <span
-            className={`inline-flex items-center rounded-md border px-2 py-0.5 text-[11px] font-semibold ${badgeClass}`}
+            className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[11px] font-semibold ${meta.badgeClass}`}
           >
-            {badgeText}
+            <Layers className="h-3 w-3" />
+            {meta.label}
           </span>
-          <h3 className="text-sm font-semibold text-white">{title}</h3>
+          <span className="text-[11px] text-slate-400 tabular-nums">
+            ({items.length})
+          </span>
         </div>
-        <span className="text-[11px] text-slate-400">{subtitle}</span>
+        <span className="text-[11px] text-slate-400">{meta.description}</span>
       </div>
 
       <div className="overflow-x-auto">
@@ -188,11 +213,10 @@ export function TradFiCashSection({
                               {item.name}
                             </span>
                             <span
-                              className={`rounded-md border px-1.5 py-0.5 text-[10px] font-medium whitespace-nowrap ${rwaRiskBadgeClass(
-                                item
-                              )}`}
+                              title={meta.description}
+                              className={`rounded-md border px-1.5 py-0.5 text-[10px] font-medium whitespace-nowrap ${meta.badgeClass}`}
                             >
-                              {localizeRwaRiskTag(item.riskTag, locale)}
+                              {meta.shortLabel}
                             </span>
                           </div>
                           <p className="text-[11px] text-slate-400 mt-0.5">
@@ -307,6 +331,210 @@ export function TradFiCashSection({
     </div>
   );
 
+  const renderEtfCategoryGroup = (
+    items: TradFiEtfItem[],
+    meta: ReturnType<typeof getUsdProductClassMeta>
+  ) => (
+    <div className="border-t border-slate-800/80">
+      <div className="flex flex-wrap items-center justify-between gap-2 bg-slate-950/35 px-5 py-3 border-b border-slate-800/60">
+        <div className="flex flex-wrap items-center gap-2">
+          <span
+            className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[11px] font-semibold ${meta.badgeClass}`}
+          >
+            <Layers className="h-3 w-3" />
+            {meta.label}
+          </span>
+          <span className="text-[11px] text-slate-400 tabular-nums">
+            ({items.length})
+          </span>
+          <span className="text-[11px] text-slate-400 hidden sm:inline">
+            · {meta.description}
+          </span>
+        </div>
+        <a
+          href="https://www.binance.com/zh-CN/earn"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-flex items-center gap-1 text-[11px] text-amber-300 hover:text-amber-200"
+        >
+          {t.route1Path}
+          <ExternalLink className="h-3 w-3" />
+        </a>
+      </div>
+
+      <div className="overflow-x-auto">
+        <table className="w-full text-left border-collapse">
+          <thead>
+            <tr className="border-b border-slate-800/70 bg-slate-950/45 text-[11px] uppercase tracking-wider text-slate-400">
+              <th className="py-2.5 pl-5 pr-3 font-medium">{t.colEtfAsset}</th>
+              <th className="py-2.5 px-3 font-medium">{t.colRating}</th>
+              <th className="py-2.5 px-3 font-medium">
+                {t.colAccrualLiquidity}
+              </th>
+              <th className="py-2.5 px-3 font-medium text-right">
+                {t.colLastPrice}
+              </th>
+              <th className="py-2.5 px-3 font-medium text-right">
+                {t.colReturn1Y}
+              </th>
+              <th className="py-2.5 px-3 font-medium text-right">
+                {t.colVsUsdt}
+              </th>
+              <th className="py-2.5 px-3 font-medium text-right hidden lg:table-cell">
+                {t.colFeeAum}
+              </th>
+              <th className="py-2.5 pl-3 pr-5 font-medium text-right">
+                {t.colDirectSubscribe}
+              </th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-slate-800/60 text-sm">
+            {items.length === 0 ? (
+              <tr>
+                <td
+                  colSpan={8}
+                  className="py-6 text-center text-xs text-slate-400"
+                >
+                  {t.loadingEtf}
+                </td>
+              </tr>
+            ) : (
+              items.map((etf) => {
+                const diff =
+                  bestCryptoUsdtApr !== null
+                    ? etf.return1Y - bestCryptoUsdtApr
+                    : null;
+                const rating = getEtfRating(etf);
+
+                return (
+                  <tr
+                    key={etf.symbol}
+                    className="transition-colors hover:bg-slate-800/40"
+                  >
+                    <td className="py-3.5 pl-5 pr-3">
+                      <div className="flex items-center gap-2.5">
+                        <span className="inline-flex h-8 w-14 items-center justify-center rounded-lg bg-slate-800 border border-slate-700/80 text-xs font-bold text-amber-300 shrink-0">
+                          {etf.symbol}
+                        </span>
+                        <div className="min-w-0">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span className="font-semibold text-white text-xs sm:text-sm truncate max-w-[210px]">
+                              {etf.name}
+                            </span>
+                            <span
+                              title={meta.description}
+                              className={`rounded-md border px-1.5 py-0.5 text-[10px] font-medium whitespace-nowrap ${meta.badgeClass}`}
+                            >
+                              {meta.shortLabel}
+                            </span>
+                            <span
+                              className={`rounded-md border px-1.5 py-0.5 text-[10px] font-medium whitespace-nowrap ${etfSubBadgeClass(
+                                etf.category
+                              )}`}
+                            >
+                              {localizeEtfCategory(etf.category, locale)}
+                            </span>
+                          </div>
+                          <p className="text-[11px] text-slate-400 mt-0.5 truncate max-w-md">
+                            {localizeEtfSummary(
+                              etf.symbol,
+                              etf.cnSummary,
+                              locale
+                            )}{" "}
+                            · {localizePayoutFreq(etf.payoutFrequency, locale)}
+                          </p>
+                        </div>
+                      </div>
+                    </td>
+
+                    <td className="py-3.5 px-3 whitespace-nowrap">
+                      <RatingBadge rating={rating} showRiskLabel size="xs" />
+                    </td>
+
+                    <td className="py-3.5 px-3 whitespace-nowrap">
+                      <div className="text-[11px] font-medium text-amber-200">
+                        {localizeLiquidity(etf.liquidity, locale)}
+                      </div>
+                      <div className="text-[10px] text-slate-400 mt-0.5">
+                        {localizeAccrual(etf.accrualStart, locale)}
+                      </div>
+                    </td>
+
+                    <td className="py-3.5 px-3 text-right tabular-nums whitespace-nowrap">
+                      <div className="font-semibold text-slate-100">
+                        ${etf.price.toFixed(2)}
+                      </div>
+                      <div
+                        className={`text-[11px] ${
+                          etf.changePct >= 0
+                            ? "text-emerald-400"
+                            : "text-rose-400"
+                        }`}
+                      >
+                        {etf.changePct >= 0 ? "+" : ""}
+                        {etf.changePct.toFixed(2)}%
+                      </div>
+                    </td>
+
+                    <td className="py-3.5 px-3 text-right tabular-nums whitespace-nowrap">
+                      <span className="text-base font-bold text-amber-300">
+                        {etf.return1Y.toFixed(2)}%
+                      </span>
+                      <div className="text-[10px] text-slate-400">
+                        {etf.dividendYield !== null
+                          ? `${t.div12mPrefix} ${etf.dividendYield.toFixed(2)}%`
+                          : t.navAccumulating}
+                      </div>
+                    </td>
+
+                    <td className="py-3.5 px-3 text-right tabular-nums whitespace-nowrap">
+                      {diff !== null ? (
+                        <span
+                          className={`inline-flex items-center rounded-md px-2 py-0.5 text-xs font-semibold ${
+                            diff >= 0
+                              ? "bg-emerald-500/15 text-emerald-300 border border-emerald-500/25"
+                              : "bg-rose-500/15 text-rose-300 border border-rose-500/25"
+                          }`}
+                        >
+                          {diff >= 0 ? "+" : ""}
+                          {diff.toFixed(2)}%
+                        </span>
+                      ) : (
+                        "—"
+                      )}
+                    </td>
+
+                    <td className="py-3.5 px-3 text-right tabular-nums whitespace-nowrap hidden lg:table-cell">
+                      <div className="text-xs font-medium text-slate-200">
+                        {etf.expenseRatio}
+                      </div>
+                      <div className="text-[11px] text-slate-400">
+                        {etf.aum}
+                      </div>
+                    </td>
+
+                    <td className="py-3.5 pl-3 pr-5 text-right whitespace-nowrap">
+                      <a
+                        href={etf.sourceUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        title={`${t.route1Path} · ${etf.symbol}`}
+                        className="inline-flex items-center gap-1 rounded-lg border border-amber-500/35 bg-amber-500/10 px-2.5 py-1 text-xs font-medium text-amber-200 hover:bg-amber-500/20 hover:text-white transition-colors"
+                      >
+                        {t.buyOnBinance}
+                        <ExternalLink className="h-3 w-3" />
+                      </a>
+                    </td>
+                  </tr>
+                );
+              })
+            )}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+
   return (
     <section className="rounded-2xl border border-slate-800/90 bg-slate-900/55 backdrop-blur-md overflow-hidden">
       {/* Section Header */}
@@ -392,7 +620,9 @@ export function TradFiCashSection({
               </span>
               <span className="text-[11px] text-slate-400 truncate">
                 SGOV · {t.bannerRoute1Max}{" "}
-                {topEtf ? `${topEtf.symbol} ${topEtf.return1Y.toFixed(2)}%` : "—"}
+                {topEtf
+                  ? `${topEtf.symbol} ${topEtf.return1Y.toFixed(2)}%`
+                  : "—"}
               </span>
             </div>
           </div>
@@ -433,24 +663,49 @@ export function TradFiCashSection({
           </div>
         </div>
 
-        {/* Route Switcher Tabs */}
-        <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+        {/* Product Taxonomy Filter Bar */}
+        <div className="flex flex-wrap items-center gap-2 text-xs">
+          <span className="text-[11px] font-medium text-slate-400 mr-1">
+            {categoryHeadingPrefix}:
+          </span>
           <div className="inline-flex flex-wrap rounded-xl border border-slate-800 bg-slate-950/70 p-1 gap-1">
             {(
               [
-                ["all", t.tabAllRoutes(etfs.length + rwaProducts.length)],
-                ["etf", t.tabRoute1(etfs.length)],
-                ["cex_rwa", t.tabRoute2(cexRwa.length)],
-                ["onchain_rwa", t.tabRoute3(onchainRwa.length)],
+                ["all", allTabLabel, "bg-emerald-500/20 text-emerald-300"],
+                [
+                  "yield_stablecoin",
+                  `${metaYieldStable.shortLabel} (${yieldStablecoins.length})`,
+                  "bg-cyan-500/20 text-cyan-300",
+                ],
+                [
+                  "tokenized_mmf",
+                  `${metaMmf.shortLabel} (${tokenizedMmfs.length})`,
+                  "bg-violet-500/20 text-violet-300",
+                ],
+                [
+                  "treasury_etf",
+                  `${metaTreasuryEtf.shortLabel} (${treasuryEtfs.length})`,
+                  "bg-amber-500/20 text-amber-300",
+                ],
+                [
+                  "short_bond_etf",
+                  `${metaShortBondEtf.shortLabel} (${shortBondEtfs.length})`,
+                  "bg-sky-500/20 text-sky-300",
+                ],
+                [
+                  "synthetic_yield",
+                  `${metaSynthetic.shortLabel} (${syntheticYields.length})`,
+                  "bg-rose-500/20 text-rose-300",
+                ],
               ] as const
-            ).map(([key, label]) => (
+            ).map(([key, label, activeClass]) => (
               <button
                 key={key}
                 type="button"
-                onClick={() => setRouteTab(key)}
-                className={`rounded-lg px-2.5 py-1.5 font-medium transition-colors ${
-                  routeTab === key
-                    ? "bg-amber-500/20 text-amber-300"
+                onClick={() => setCategoryFilter(key)}
+                className={`rounded-lg px-2.5 py-1.5 font-medium transition-colors cursor-pointer ${
+                  categoryFilter === key
+                    ? activeClass
                     : "text-slate-400 hover:text-slate-200"
                 }`}
               >
@@ -461,218 +716,25 @@ export function TradFiCashSection({
         </div>
       </div>
 
-      {/* Route 2: CEX Yield Dollars & Tokenized Treasuries */}
-      {showCexRwa &&
-        renderRwaTable(
-          cexRwa,
-          t.route2Title,
-          t.route2Sub,
-          t.route2Tag,
-          "bg-cyan-500/15 text-cyan-300 border-cyan-500/30"
-        )}
+      {/* Category 1: Yield-Bearing Stablecoins (USDG / USDY / sUSDS) */}
+      {(categoryFilter === "all" || categoryFilter === "yield_stablecoin") &&
+        renderRwaCategoryGroup(yieldStablecoins, metaYieldStable)}
 
-      {/* Route 1: Binance Real US Treasury ETFs */}
-      {showEtfs && (
-        <div className="border-t border-slate-800/80">
-          <div className="flex flex-wrap items-center justify-between gap-2 bg-slate-950/35 px-5 py-3 border-b border-slate-800/60">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="inline-flex items-center gap-1 rounded-md border border-[#F0B90B]/30 bg-[#F0B90B]/15 px-2 py-0.5 text-[11px] font-semibold text-[#F0B90B]">
-                <Building2 className="h-3 w-3" />
-                {t.route1Tag}
-              </span>
-              <h3 className="text-sm font-semibold text-white">
-                {t.route1Title}
-              </h3>
-            </div>
-            <a
-              href="https://www.binance.com/zh-CN/earn"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-1 text-[11px] text-amber-300 hover:text-amber-200"
-            >
-              {t.route1Path}
-              <ExternalLink className="h-3 w-3" />
-            </a>
-          </div>
+      {/* Category 2: Subscribable Tokenized MMF Tokens (BUIDL / STBT / USYC / OUSG) */}
+      {(categoryFilter === "all" || categoryFilter === "tokenized_mmf") &&
+        renderRwaCategoryGroup(tokenizedMmfs, metaMmf)}
 
-          <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse">
-              <thead>
-                <tr className="border-b border-slate-800/70 bg-slate-950/45 text-[11px] uppercase tracking-wider text-slate-400">
-                  <th className="py-2.5 pl-5 pr-3 font-medium">
-                    {t.colEtfAsset}
-                  </th>
-                  <th className="py-2.5 px-3 font-medium">{t.colRating}</th>
-                  <th className="py-2.5 px-3 font-medium">
-                    {t.colAccrualLiquidity}
-                  </th>
-                  <th className="py-2.5 px-3 font-medium text-right">
-                    {t.colLastPrice}
-                  </th>
-                  <th className="py-2.5 px-3 font-medium text-right">
-                    {t.colReturn1Y}
-                  </th>
-                  <th className="py-2.5 px-3 font-medium text-right">
-                    {t.colVsUsdt}
-                  </th>
-                  <th className="py-2.5 px-3 font-medium text-right hidden lg:table-cell">
-                    {t.colFeeAum}
-                  </th>
-                  <th className="py-2.5 pl-3 pr-5 font-medium text-right">
-                    {t.colDirectSubscribe}
-                  </th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-800/60 text-sm">
-                {etfs.length === 0 ? (
-                  <tr>
-                    <td
-                      colSpan={8}
-                      className="py-6 text-center text-xs text-slate-400"
-                    >
-                      {t.loadingEtf}
-                    </td>
-                  </tr>
-                ) : (
-                  etfs.map((etf) => {
-                    const diff =
-                      bestCryptoUsdtApr !== null
-                        ? etf.return1Y - bestCryptoUsdtApr
-                        : null;
-                    const rating = getEtfRating(etf);
+      {/* Category 3: Listed US Treasury ETFs (SGOV / BIL / SHV / USFR / BOXX) */}
+      {(categoryFilter === "all" || categoryFilter === "treasury_etf") &&
+        renderEtfCategoryGroup(treasuryEtfs, metaTreasuryEtf)}
 
-                    return (
-                      <tr
-                        key={etf.symbol}
-                        className="transition-colors hover:bg-slate-800/40"
-                      >
-                        <td className="py-3.5 pl-5 pr-3">
-                          <div className="flex items-center gap-2.5">
-                            <span className="inline-flex h-8 w-14 items-center justify-center rounded-lg bg-slate-800 border border-slate-700/80 text-xs font-bold text-amber-300 shrink-0">
-                              {etf.symbol}
-                            </span>
-                            <div className="min-w-0">
-                              <div className="flex flex-wrap items-center gap-1.5">
-                                <span className="font-semibold text-white text-xs sm:text-sm truncate max-w-[220px]">
-                                  {etf.name}
-                                </span>
-                                <span
-                                  className={`rounded-md border px-1.5 py-0.5 text-[10px] font-medium whitespace-nowrap ${etfBadgeClass(
-                                    etf.category
-                                  )}`}
-                                >
-                                  {localizeEtfCategory(etf.category, locale)}
-                                </span>
-                              </div>
-                              <p className="text-[11px] text-slate-400 mt-0.5 truncate max-w-md">
-                                {localizeEtfSummary(
-                                  etf.symbol,
-                                  etf.cnSummary,
-                                  locale
-                                )}{" "}
-                                · {localizePayoutFreq(etf.payoutFrequency, locale)}
-                              </p>
-                            </div>
-                          </div>
-                        </td>
+      {/* Category 4: Ultra-Short Investment-Grade Bond ETFs (MINT / JPST / ICSH) */}
+      {(categoryFilter === "all" || categoryFilter === "short_bond_etf") &&
+        renderEtfCategoryGroup(shortBondEtfs, metaShortBondEtf)}
 
-                        <td className="py-3.5 px-3 whitespace-nowrap">
-                          <RatingBadge rating={rating} showRiskLabel size="xs" />
-                        </td>
-
-                        <td className="py-3.5 px-3 whitespace-nowrap">
-                          <div className="text-[11px] font-medium text-amber-200">
-                            {localizeLiquidity(etf.liquidity, locale)}
-                          </div>
-                          <div className="text-[10px] text-slate-400 mt-0.5">
-                            {localizeAccrual(etf.accrualStart, locale)}
-                          </div>
-                        </td>
-
-                        <td className="py-3.5 px-3 text-right tabular-nums whitespace-nowrap">
-                          <div className="font-semibold text-slate-100">
-                            ${etf.price.toFixed(2)}
-                          </div>
-                          <div
-                            className={`text-[11px] ${
-                              etf.changePct >= 0
-                                ? "text-emerald-400"
-                                : "text-rose-400"
-                            }`}
-                          >
-                            {etf.changePct >= 0 ? "+" : ""}
-                            {etf.changePct.toFixed(2)}%
-                          </div>
-                        </td>
-
-                        <td className="py-3.5 px-3 text-right tabular-nums whitespace-nowrap">
-                          <span className="text-base font-bold text-amber-300">
-                            {etf.return1Y.toFixed(2)}%
-                          </span>
-                          <div className="text-[10px] text-slate-400">
-                            {etf.dividendYield !== null
-                              ? `${t.div12mPrefix} ${etf.dividendYield.toFixed(2)}%`
-                              : t.navAccumulating}
-                          </div>
-                        </td>
-
-                        <td className="py-3.5 px-3 text-right tabular-nums whitespace-nowrap">
-                          {diff !== null ? (
-                            <span
-                              className={`inline-flex items-center rounded-md px-2 py-0.5 text-xs font-semibold ${
-                                diff >= 0
-                                  ? "bg-emerald-500/15 text-emerald-300 border border-emerald-500/25"
-                                  : "bg-rose-500/15 text-rose-300 border border-rose-500/25"
-                              }`}
-                            >
-                              {diff >= 0 ? "+" : ""}
-                              {diff.toFixed(2)}%
-                            </span>
-                          ) : (
-                            "—"
-                          )}
-                        </td>
-
-                        <td className="py-3.5 px-3 text-right tabular-nums whitespace-nowrap hidden lg:table-cell">
-                          <div className="text-xs font-medium text-slate-200">
-                            {etf.expenseRatio}
-                          </div>
-                          <div className="text-[11px] text-slate-400">
-                            {etf.aum}
-                          </div>
-                        </td>
-
-                        <td className="py-3.5 pl-3 pr-5 text-right whitespace-nowrap">
-                          <a
-                            href={etf.sourceUrl}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            title={`${t.route1Path} · ${etf.symbol}`}
-                            className="inline-flex items-center gap-1 rounded-lg border border-amber-500/35 bg-amber-500/10 px-2.5 py-1 text-xs font-medium text-amber-200 hover:bg-amber-500/20 hover:text-white transition-colors"
-                          >
-                            {t.buyOnBinance}
-                            <ExternalLink className="h-3 w-3" />
-                          </a>
-                        </td>
-                      </tr>
-                    );
-                  })
-                )}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      )}
-
-      {/* Route 3: On-Chain Treasury RWA Protocols */}
-      {showOnchainRwa &&
-        renderRwaTable(
-          onchainRwa,
-          t.route3Title,
-          t.route3Sub,
-          t.route3Tag,
-          "bg-violet-500/15 text-violet-300 border-violet-500/30"
-        )}
+      {/* Category 5: Synthetic Delta-Neutral Yield USD (sUSDe) */}
+      {(categoryFilter === "all" || categoryFilter === "synthetic_yield") &&
+        renderRwaCategoryGroup(syntheticYields, metaSynthetic)}
 
       {/* Risk & Comparison Footnote */}
       <div className="border-t border-slate-800/80 bg-slate-950/45 px-5 py-3 text-[11px] text-slate-400 flex flex-wrap items-center justify-between gap-2">

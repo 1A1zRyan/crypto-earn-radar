@@ -1,8 +1,16 @@
+export type UsdProductCategory =
+  | "yield_stablecoin"
+  | "tokenized_mmf"
+  | "treasury_etf"
+  | "short_bond_etf"
+  | "synthetic_yield";
+
 export interface TradFiEtfItem {
   symbol: string;
   name: string;
   cnSummary: string;
   category: "纯美债 T-Bills" | "浮息美债" | "期权合成短债" | "超短投资级债";
+  productClass: "treasury_etf" | "short_bond_etf";
   price: number;
   changePct: number;
   return1Y: number; // %
@@ -29,6 +37,7 @@ export interface RwaYieldItem {
   name: string;
   issuer: string;
   route: RwaRouteType;
+  productClass: "yield_stablecoin" | "tokenized_mmf" | "synthetic_yield";
   riskTag: "美债背书" | "去中心化储蓄" | "合约对冲策略（非美债）";
   isTreasuryBacked: boolean;
   apy: number; // %
@@ -115,6 +124,7 @@ interface LlamaPoolMeta {
   name: string;
   issuer: string;
   route: RwaRouteType;
+  productClass: RwaYieldItem["productClass"];
   riskTag: RwaYieldItem["riskTag"];
   isTreasuryBacked: boolean;
   spotVenues: string[];
@@ -135,6 +145,7 @@ const LLAMA_RWA_POOLS: LlamaPoolMeta[] = [
     name: "Ondo US Dollar Yield",
     issuer: "Ondo Finance",
     route: "cex_yield_dollar",
+    productClass: "yield_stablecoin",
     riskTag: "美债背书",
     isTreasuryBacked: true,
     spotVenues: ["Bybit 现货", "Gate.io 现货", "链上"],
@@ -155,6 +166,7 @@ const LLAMA_RWA_POOLS: LlamaPoolMeta[] = [
     name: "BIT.com · Matrixdock 短期美债代币",
     issuer: "BIT.com (Matrixport / Matrixdock)",
     route: "cex_yield_dollar",
+    productClass: "tokenized_mmf",
     riskTag: "美债背书",
     isTreasuryBacked: true,
     spotVenues: ["BIT.com RWA", "Matrixdock", "Ethereum"],
@@ -175,6 +187,7 @@ const LLAMA_RWA_POOLS: LlamaPoolMeta[] = [
     name: "Ethena Staked USDe",
     issuer: "Ethena Labs",
     route: "cex_yield_dollar",
+    productClass: "synthetic_yield",
     riskTag: "合约对冲策略（非美债）",
     isTreasuryBacked: false,
     spotVenues: ["Bybit 现货 USDe", "Gate.io / OKX", "链上质押"],
@@ -195,6 +208,7 @@ const LLAMA_RWA_POOLS: LlamaPoolMeta[] = [
     name: "BlackRock USD Institutional Fund",
     issuer: "BlackRock / Securitize",
     route: "onchain_rwa",
+    productClass: "tokenized_mmf",
     riskTag: "美债背书",
     isTreasuryBacked: true,
     spotVenues: ["Ethereum / Solana / BSC"],
@@ -214,6 +228,7 @@ const LLAMA_RWA_POOLS: LlamaPoolMeta[] = [
     name: "Sky Savings Rate (原 MakerDAO)",
     issuer: "Sky Protocol",
     route: "onchain_rwa",
+    productClass: "yield_stablecoin",
     riskTag: "去中心化储蓄",
     isTreasuryBacked: true,
     spotVenues: ["OKX / Bybit Web3 钱包", "Ethereum / Arbitrum"],
@@ -233,6 +248,7 @@ const LLAMA_RWA_POOLS: LlamaPoolMeta[] = [
     name: "Circle US Yield Coin",
     issuer: "Circle / Hashnote",
     route: "onchain_rwa",
+    productClass: "tokenized_mmf",
     riskTag: "美债背书",
     isTreasuryBacked: true,
     spotVenues: ["BSC / Ethereum", "机构托管"],
@@ -252,6 +268,7 @@ const LLAMA_RWA_POOLS: LlamaPoolMeta[] = [
     name: "Ondo Short-Term US Gov Treasuries",
     issuer: "Ondo Finance",
     route: "onchain_rwa",
+    productClass: "tokenized_mmf",
     riskTag: "美债背书",
     isTreasuryBacked: true,
     spotVenues: ["Ethereum / XRPL"],
@@ -376,6 +393,8 @@ async function fetchSingleEtf(
     name: node1?.info?.name || entry.symbol,
     cnSummary: entry.cnSummary,
     category: entry.category,
+    productClass:
+      entry.category === "超短投资级债" ? "short_bond_etf" : "treasury_etf",
     price: Number(price.toFixed(2)),
     changePct: Number.isFinite(changePct) ? Number(changePct.toFixed(2)) : 0,
     return1Y: Number(tr1y.toFixed(2)),
@@ -478,6 +497,7 @@ async function fetchOkxUsdg(): Promise<RwaYieldItem | null> {
       name: "Global Dollar (OKX 持仓生息)",
       issuer: "Paxos (MAS 合规)",
       route: "cex_yield_dollar",
+      productClass: "yield_stablecoin",
       riskTag: "美债背书",
       isTreasuryBacked: true,
       apy,
@@ -559,6 +579,7 @@ async function fetchLlamaRwaPool(
     name: meta.name,
     issuer: meta.issuer,
     route: meta.route,
+    productClass: meta.productClass,
     riskTag: meta.riskTag,
     isTreasuryBacked: meta.isTreasuryBacked,
     apy: Number(latest.apy.toFixed(2)),

@@ -14,6 +14,7 @@ import {
   HistoryPoint,
 } from "@/lib/types";
 import {
+  getCexEarnClassMeta,
   getIntlLocale,
   localizeAccrual,
   localizeCategoryLabel,
@@ -298,6 +299,17 @@ export function AssetDetailDrawer({
                         showRiskLabel
                         size="xs"
                       />
+                      {(() => {
+                        const cls = getCexEarnClassMeta(p.productType, locale);
+                        return (
+                          <span
+                            title={cls.tooltip}
+                            className={`rounded-md border px-1.5 py-0.5 text-[10px] font-medium cursor-help ${cls.badgeClass}`}
+                          >
+                            {cls.label}
+                          </span>
+                        );
+                      })()}
                       <span className="text-xs font-medium text-slate-200">
                         {localizeCategoryLabel(p.categoryLabel, locale)}
                       </span>

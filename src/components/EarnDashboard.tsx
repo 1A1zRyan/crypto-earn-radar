@@ -35,6 +35,7 @@ import {
   getRwaRating,
 } from "@/lib/ratings";
 import {
+  getCexEarnClassMeta,
   getIntlLocale,
   getRatingLegend,
   LOCALES,
@@ -940,7 +941,25 @@ export function EarnDashboard({
                       </td>
 
                       <td className="py-3.5 px-3 text-xs text-slate-300 whitespace-nowrap">
-                        {localizeCategoryLabel(p.categoryLabel, locale)}
+                        {(() => {
+                          const cls = getCexEarnClassMeta(
+                            p.productType,
+                            locale
+                          );
+                          return (
+                            <div className="inline-flex items-center gap-1.5">
+                              <span
+                                title={cls.tooltip}
+                                className={`rounded-md border px-1.5 py-0.5 text-[10px] font-medium cursor-help ${cls.badgeClass}`}
+                              >
+                                {cls.label}
+                              </span>
+                              <span>
+                                {localizeCategoryLabel(p.categoryLabel, locale)}
+                              </span>
+                            </div>
+                          );
+                        })()}
                       </td>
 
                       <td className="py-3.5 px-3 text-right font-semibold tabular-nums whitespace-nowrap">
